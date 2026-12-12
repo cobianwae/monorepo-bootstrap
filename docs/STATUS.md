@@ -6,9 +6,9 @@ Design System Foundation v1 — token, komponen inti, showcase, dan workflow kon
 
 ## Posisi Saat Ini
 
-- **Branch kerja: `pattern-polish`** — CR-093 sudah di-merge (`42436a4`); CR-096–100 sudah `done` dan di-merge ke `pattern-polish`. CR-101 (Product Tour) sedang dikerjakan di branch-nya; CR-102 (PermissionMatrix baris tree modul → aksi) diimplementasikan di branch `cr-102-permission-matrix-resource-tree`, menunggu review/done user. `visual-polish` tetap integrasi visual sebelumnya; worktree `arah-*` prunable.
+- **Branch kerja: `pattern-polish`** — CR-093 sudah di-merge (`42436a4`); CR-096–100 sudah `done` dan di-merge ke `pattern-polish`. CR-101 (Product Tour) sedang dikerjakan di branch-nya; CR-102 (PermissionMatrix baris tree modul → aksi) `done` dan di-merge ke `pattern-polish` 2026-12-12. `visual-polish` tetap integrasi visual sebelumnya; worktree `arah-*` prunable.
 - PRD 001–006, 010 (legacy), 011 `shipped` dan diarsipkan. PRD 012–019 dan spec ringkas RM-02/03/10 `approved`. Seluruh story `done` kecuali 013-01, 013-02, 013-03.
-- CR-017–093 dan CR-096–100 `done` (kecuali CR-081); riwayat merge/push per CR ada di `docs/STATUS-LOG.md` (rekonsiliasi CR sebelum 054: `docs/reviews/cr-before-054-status-reconciliation.md`).
+- CR-017–093, CR-096–100, dan CR-102 `done` (kecuali CR-081); riwayat merge/push per CR ada di `docs/STATUS-LOG.md` (rekonsiliasi CR sebelum 054: `docs/reviews/cr-before-054-status-reconciliation.md`).
 - CR `approved` yang belum selesai: CR-081 (seri Import Wizard); CR-094 dan CR-095 menjadi payung seri Patterns (eksekusi lewat CR per halaman).
 - Config OpenCode (CR-089–CR-092, `done` 2026-11-26): `nim-coder` dipakai hanya untuk `explore` (pin `general` dilepas karena uji 2–3× lebih lambat dari model sesi), proteksi DCP `docs/stories/**` dan `docs/cr/**` terverifikasi 2026-11-26, `max_bytes` 24576, `compaction.buffer` 25%, `snapshots` aktif; `visual-language.md` auto-loaded.
 
