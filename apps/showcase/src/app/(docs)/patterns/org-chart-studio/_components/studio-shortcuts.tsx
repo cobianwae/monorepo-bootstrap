@@ -1,3 +1,4 @@
+import { Kbd } from '@ds/ui';
 import { SectionHeading } from '../../../../../components/section-heading';
 
 const SHORTCUTS: Array<{ combos: string[][]; action: string }> = [
@@ -34,42 +35,58 @@ const A11Y_NOTES: Array<{ title: string; detail: string }> = [
   },
 ];
 
-const KBD_CLASS = 'rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground';
-
 export function StudioShortcuts() {
   return (
     <section id="keyboard-a11y" aria-labelledby="org-studio-shortcuts" className="space-y-4 scroll-mt-20">
-      <SectionHeading id="org-studio-shortcuts" title="Keyboard & accessibility" />
-      <h3 className="text-xl font-bold font-display text-foreground">Keyboard shortcuts</h3>
-      <dl className="grid gap-2 sm:grid-cols-2">
-        {SHORTCUTS.map((row) => (
-          <div key={row.action} className="rounded-md border border-border bg-card p-3">
-            <dt className="flex flex-wrap items-center gap-1 text-sm font-medium text-foreground">
-              {row.combos.map((combo, comboIndex) => (
-                <span key={combo.join('+')} className="flex items-center gap-1">
-                  {comboIndex > 0 ? <span aria-hidden="true" className="text-muted-foreground">/</span> : null}
-                  {combo.map((key, keyIndex) => (
-                    <span key={key} className="flex items-center gap-1">
-                      {keyIndex > 0 ? <span aria-hidden="true" className="text-muted-foreground">+</span> : null}
-                      <kbd className={KBD_CLASS}>{key}</kbd>
-                    </span>
-                  ))}
-                </span>
-              ))}
-            </dt>
-            <dd className="mt-1 text-sm text-muted-foreground">{row.action}</dd>
-          </div>
-        ))}
-      </dl>
-      <h3 className="text-xl font-bold font-display text-foreground">Accessibility notes</h3>
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {A11Y_NOTES.map((note) => (
-          <li key={note.title} className="rounded-md border border-border bg-card p-3">
-            <p className="text-sm font-medium text-foreground">{note.title}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{note.detail}</p>
-          </li>
-        ))}
-      </ul>
+      <SectionHeading
+        id="org-studio-shortcuts"
+        title="Keyboard & screen readers"
+        description="Focus a card in the canvas, then use these keys."
+      />
+      <div className="grid gap-6 lg:grid-cols-5">
+        <dl className="self-start rounded-xl border border-border bg-card px-4 lg:col-span-2">
+          {SHORTCUTS.map((row) => (
+            <div
+              key={row.action}
+              className="flex items-center justify-between gap-4 border-b border-border py-3 last:border-b-0"
+            >
+              <dt className="text-sm">{row.action}</dt>
+              <dd className="flex flex-wrap items-center justify-end gap-1">
+                {row.combos.map((combo, comboIndex) => (
+                  <span key={combo.join('+')} className="flex items-center gap-1">
+                    {comboIndex > 0 ? (
+                      <span aria-hidden="true" className="text-muted-foreground">
+                        /
+                      </span>
+                    ) : null}
+                    {combo.map((key, keyIndex) => (
+                      <span key={key} className="flex items-center gap-1">
+                        {keyIndex > 0 ? (
+                          <span aria-hidden="true" className="text-muted-foreground">
+                            +
+                          </span>
+                        ) : null}
+                        <Kbd>{key}</Kbd>
+                      </span>
+                    ))}
+                  </span>
+                ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <dl className="lg:col-span-3">
+          {A11Y_NOTES.map((note) => (
+            <div
+              key={note.title}
+              className="grid gap-1 border-b border-border py-3 first:pt-0 last:border-b-0 sm:grid-cols-[9rem_1fr] sm:gap-4"
+            >
+              <dt className="text-sm font-medium">{note.title}</dt>
+              <dd className="text-sm text-muted-foreground">{note.detail}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </section>
   );
 }

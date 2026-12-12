@@ -4,7 +4,7 @@
 // integration recipe and keyboard/a11y reference. Data state is controlled by the page.
 
 import * as React from 'react';
-import { Sparkles } from 'lucide-react';
+import { RotateCcw, Sparkles } from 'lucide-react';
 import {
   Alert,
   AlertDescription,
@@ -31,7 +31,6 @@ export default function OrgChartStudioPage() {
   const [kind, setKind] = React.useState<StudioDemoKind>('populated');
   const [invalidKind, setInvalidKind] = React.useState<StudioInvalidKind>('duplicate');
   const [externalError, setExternalError] = React.useState<string | null>(null);
-  const [minimap, setMinimap] = React.useState(true);
   const example40 = React.useMemo(() => buildStudioExample40(), []);
 
   // Consumer-owned presentational search: matches name, title or department.
@@ -86,7 +85,6 @@ export default function OrgChartStudioPage() {
     setKind('populated');
     setInvalidKind('duplicate');
     setExternalError(null);
-    setMinimap(true);
   }, []);
 
   const createRoot = React.useCallback(() => {
@@ -126,43 +124,32 @@ export default function OrgChartStudioPage() {
       ? `${visibleData.length} people · ${levelCount} levels · ${deptCount} departments`
       : `${visibleData.length} ${visibleData.length === 1 ? 'person' : 'people'} · ${levelCount} ${levelCount === 1 ? 'level' : 'levels'} · ${deptCount} ${deptCount === 1 ? 'department' : 'departments'}`;
 
-  const searchStatus = !searchEnabled
-    ? 'Search is available in Populated and 40 people.'
-    : query.trim() === ''
-      ? 'Matches get a ring, a "Match" badge and a dashed path.'
+  const searchStatus =
+    query.trim() === ''
+      ? summary
       : highlightedIds.length === 0
         ? 'No results.'
         : `${highlightedIds.length} ${highlightedIds.length === 1 ? 'result' : 'results'}. Ancestor paths open automatically.`;
+  const footerStatus = searchEnabled && query.trim() !== '' ? searchStatus : summary;
 
   return (
     <div className="animate-in fade-in-50 space-y-10 duration-200">
       <PageHeader
-        eyebrow="UX Recipe"
+        eyebrow="UX Recipe Scenario"
         eyebrowIcon={Sparkles}
         title="Org Chart Studio"
         description="Build and edit an org chart on a canvas: add, move, delete and undo, with search and a full keyboard path. Your page owns the data; the component never fetches or saves on its own."
       />
 
-      <section id="demo" aria-labelledby="org-studio-demo" className="space-y-4 scroll-mt-20">
-        <SectionHeading
-          id="org-studio-demo"
-          title="Interactive demo"
-          description="Switch states to see how the studio behaves, then edit the chart below."
-        />
-
+      <section aria-label="Interactive demo" className="space-y-4">
         <StudioDemoPanel
           kind={kind}
           onKindChange={handleKindChange}
           invalidKind={invalidKind}
           onInvalidKindChange={setInvalidKind}
-          minimap={minimap}
-          onMinimapChange={setMinimap}
           query={query}
           onQueryChange={setQuery}
-          searchStatus={searchStatus}
           searchDisabled={!searchEnabled}
-          summary={summary}
-          onReset={resetDemo}
         />
 
         {externalError ? (
@@ -184,16 +171,25 @@ export default function OrgChartStudioPage() {
           onExpandedChange={setExpandedIds}
           highlightedIds={highlightedIds}
           loading={kind === 'loading'}
-          minimap={minimap}
           emptyActionLabel="Create root"
           onEmptyAction={createRoot}
           ariaLabel="Org chart studio"
         />
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p role="status" className="text-sm text-muted-foreground">
+            {footerStatus}
+          </p>
+          <Button type="button" variant="ghost" size="sm" onClick={resetDemo} className="gap-1.5">
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            Reset demo
+          </Button>
+        </div>
       </section>
 
       <section id="try-it" aria-labelledby="org-studio-steps" className="space-y-4 scroll-mt-20">
-        <SectionHeading id="org-studio-steps" title="Try it" description={`${STUDIO_STEPS.length} steps from reading the chart to starting over.`} />
-        <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground marker:font-medium marker:text-foreground">
+        <SectionHeading id="org-studio-steps" title="Try it" />
+        <ol className="max-w-prose list-decimal space-y-2 pl-5 text-sm text-muted-foreground marker:font-medium marker:text-foreground">
           {STUDIO_STEPS.map((step) => (
             <li key={step.title}>
               <span className="font-medium text-foreground">{step.title}:</span> {step.detail}
