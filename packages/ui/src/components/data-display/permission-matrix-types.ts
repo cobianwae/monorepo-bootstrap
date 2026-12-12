@@ -21,6 +21,12 @@ export interface PermissionRole {
 export interface PermissionResource {
   id: ResourceId;
   label: string;
+  /**
+   * CR-102: ID resource induk (modul) untuk baris tree dua tingkat.
+   * Resource yang punya anak dirender sebagai baris grup agregat — nilai
+   * hanya disimpan pada resource daun, jadi `PermissionValue` tak berubah.
+   */
+  parentId?: ResourceId;
 }
 
 export interface RenderCellInfo {
