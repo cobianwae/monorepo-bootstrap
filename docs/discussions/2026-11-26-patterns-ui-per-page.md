@@ -88,7 +88,7 @@ Urutan di bawah adalah usulan; user yang menentukan. Nomor CR diambil saat CR di
 |---|---|---|
 | `permission-matrix` | 5/2 | instruksi sebelum matriks; kontrol state jauh di bawah matriks; empat kartu setara; tiga lapis border |
 | `product-tour` | 5/2 | enam langkah bernomor manual sebelum demo; tombol Start tour ganda dan melayang; anotasi di mock |
-| `calendar` | 6/2 | panel kontrol dan readout debug ±570px sebelum kalender; view switcher ganda |
+| `calendar` | 6/2 | panel kontrol dan readout debug ±570px sebelum kalender; view switcher ganda — **CR-103 `approved`** (diimplementasikan 2026-12-12, menunggu review/done user: demo-first, prop jarang dipakai ke `Drop it in`, scope halaman saja) |
 | `org-chart-studio` | 5/3 | nama node terpotong; minimap menimpa kartu; panel kontrol form; 13 kartu kecil untuk referensi |
 | `flow-editor` | 4/3 | toolbar halaman penuh aksi dan duplikat tema; kartu instruksi sebelum kanvas; label node ±9–10px |
 | `org-chart` | 4/3 | nama node tak terbaca di zoom default; mobile hanya satu node; kontrol melayang berlabel identifier |

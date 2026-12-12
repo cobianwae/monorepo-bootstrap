@@ -164,6 +164,7 @@ Spec singkat + 1 story untuk komponen tanpa pattern baru; menggantikan PRD penuh
 | CR-100 | Patterns: halaman Permission Matrix — demo-first 1 border, bar simulasi SegmentedControl, toolbar Search roles + Add/clone custom role + Density compact, 20 role realistis, docs terbuka + CodeBlock English; review fix sticky opaque di `@ds/ui` | done | `docs/cr/cr-100-patterns-permission-matrix-page.md` |
 | CR-101 | Patterns: halaman Product Tour — demo-first satu panel, trigger Start tour tunggal, mock tanpa anotasi, bar simulasi SegmentedControl, docs terbuka + CodeBlock | done | `docs/cr/cr-101-patterns-product-tour-page.md` |
 | CR-102 | PermissionMatrix: baris tree modul → aksi — `parentId` opsional (aditif), agregat tri-state per modul, expand/collapse + treegrid, nilai hanya di daun; demo `Flat \| Module tree` di halaman Patterns Permission Matrix | done | `docs/cr/cr-102-permission-matrix-resource-tree.md` |
+| CR-103 | Patterns: halaman Calendar — demo-first satu unit, DemoControl Mode/State segmented pola pilot, toolbar komponen satu-satunya pengatur view/periode, footer status + Reset demo, docs terbuka berspesimen; teks <12px & legend pill `EventCalendar` dicatat untuk CR komponen terpisah | approved | `docs/cr/cr-103-patterns-calendar-page.md` |
 
 ## Catatan
 

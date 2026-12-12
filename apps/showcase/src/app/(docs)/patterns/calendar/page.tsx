@@ -1,20 +1,29 @@
 'use client';
 
 import * as React from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, FileText, MousePointerClick, UserRound } from 'lucide-react';
-import { PageHeader, Button, Card, CardContent, Switch, SegmentedControl, SegmentedControlItem } from '@ds/ui';
+import { CalendarDays, RotateCcw } from 'lucide-react';
 import {
+  Button,
+  CodeBlock,
   EventCalendar,
+  Kbd,
+  PageHeader,
+  SegmentedControl,
+  SegmentedControlItem,
   type CalendarEvent,
   type CalendarSlot,
   type CalendarView,
   type EventDropInfo,
-  type WorkingHours,
 } from '@ds/ui';
 import { format } from 'date-fns';
-import { enUS as en, id } from 'date-fns/locale';
+import { enUS } from 'date-fns/locale';
+import { SectionHeading } from '../../../../components/section-heading';
 
 const DEMO_DATE = new Date(2026, 10, 21);
+
+/** Nilai tetap demo; prop ini didokumentasikan di Drop it in, bukan panel kontrol. */
+const DEMO_WORKING_HOURS = { start: '08:00', end: '18:00' } as const;
+const DEMO_SLOT_INTERVAL = 30;
 
 const DEMO_EVENTS: CalendarEvent[] = [
   {
@@ -82,58 +91,218 @@ const DEMO_EVENTS: CalendarEvent[] = [
   },
 ];
 
-const WORKING_HOUR_OPTIONS: Array<{ label: string; value: WorkingHours }> = [
-  { label: '08–18', value: { start: '08:00', end: '18:00' } },
-  { label: '09–17', value: { start: '09:00', end: '17:00' } },
+const RECIPE = `const [view, setView] = useState<CalendarView>('month');
+const [date, setDate] = useState(new Date(2026, 10, 21));
+const [events, setEvents] = useState(DEMO_EVENTS);
+
+<EventCalendar
+  events={events}
+  view={view}
+  onViewChange={setView}
+  currentDate={date}
+  onDateChange={setDate}
+  locale={enUS}
+  weekStartsOn={1}
+  workingHours={{ start: '08:00', end: '18:00' }}
+  slotIntervalMinutes={30}
+  editable
+  onSelectSlot={(slot) => openDraft(slot)}
+  onSelectEvent={(event) => openDetail(event)}
+  onEventDrop={({ id, start, end }) =>
+    setEvents((all) => all.map((e) => (e.id === id ? { ...e, start, end } : e)))
+  }
+  onAction={(action, event) => handleAction(action, event)}
+/>`;
+
+const VIEW_SPECIMENS = [
+  {
+    prop: 'view="month"',
+    name: 'Month',
+    caption: 'Multi-day events run as one bar per day.',
+    visual: (
+      <span className="flex w-full flex-col gap-1.5">
+        <span className="h-2.5 w-3/4 rounded-sm bg-highlight/70" />
+        <span className="ml-4 h-2.5 w-1/2 rounded-sm bg-highlight/40" />
+        <span className="h-2.5 w-2/3 rounded-sm bg-highlight/25" />
+      </span>
+    ),
+  },
+  {
+    prop: 'view="week"',
+    name: 'Week',
+    caption: 'Overlapping events split into columns.',
+    visual: (
+      <span className="flex w-full gap-1.5">
+        <span className="h-12 flex-1 rounded-sm bg-highlight/70" />
+        <span className="mt-3 h-12 flex-1 rounded-sm bg-highlight/40" />
+        <span className="mt-1 h-12 flex-1 rounded-sm bg-highlight/25" />
+      </span>
+    ),
+  },
+  {
+    prop: 'view="day"',
+    name: 'Day',
+    caption: 'The working day, hour by hour.',
+    visual: (
+      <span className="flex w-full flex-col gap-1">
+        <span className="h-2 w-full rounded-sm bg-muted" />
+        <span className="h-2 w-full rounded-sm bg-highlight/60" />
+        <span className="h-2 w-full rounded-sm bg-highlight/60" />
+        <span className="h-2 w-full rounded-sm bg-muted" />
+      </span>
+    ),
+  },
+  {
+    prop: 'view="agenda"',
+    name: 'Agenda',
+    caption: 'Everything in order, as a list.',
+    visual: (
+      <span className="flex w-full flex-col gap-2">
+        {['w-3/4', 'w-1/2', 'w-2/3'].map((width) => (
+          <span key={width} className="flex items-center gap-2">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-highlight" />
+            <span className={`h-2 rounded-sm bg-muted-foreground/30 ${width}`} />
+          </span>
+        ))}
+      </span>
+    ),
+  },
 ];
 
-const LOCALE_OPTIONS: Array<{ label: string; value: typeof en | typeof id }> = [
-  { label: 'English', value: en },
-  { label: 'Bahasa Indonesia', value: id },
+const BREAK_CASES = [
+  {
+    input: 'Loading',
+    action: 'Switch State to Loading.',
+    outcome: 'A per-view skeleton replaces the grid and navigation pauses.',
+  },
+  {
+    input: 'Load error',
+    action: 'Switch State to Error.',
+    outcome: 'An alert appears with a Retry button. Retry restores the demo.',
+  },
+  {
+    input: 'Dec 2026',
+    action: 'Open Agenda and move one month forward.',
+    outcome: 'Nothing is scheduled, so the calendar shows its empty status.',
+  },
 ];
+
+const SHORTCUTS = [
+  { label: 'Select a time slot (Week and Day)', keys: ['Enter'] },
+  { label: 'Open an event', keys: ['Enter'] },
+  { label: 'Close event detail', keys: ['Esc'] },
+];
+
+const ARIA_NOTES = [
+  { term: 'role="grid"', meaning: 'The calendar grid uses grid and gridcell roles; each day cell is named by its date.' },
+  { term: 'Event buttons', meaning: 'Events are buttons named with title, time, and category — never colour alone.' },
+  { term: 'aria-live', meaning: 'The period heading announces month and view changes politely.' },
+  { term: 'aria-busy', meaning: 'Set on the grid while the loading skeleton is shown.' },
+  { term: 'Reduced motion', meaning: 'Transitions honour prefers-reduced-motion.' },
+];
+
+const CONTRACT = [
+  { term: 'events', meaning: 'CalendarEvent[] supplied by the scenario. The component never fetches on its own.' },
+  { term: 'currentDate / view', meaning: 'Controlled period and view; onDateChange and onViewChange report toolbar navigation.' },
+  { term: 'onSelectSlot / onSelectEvent', meaning: 'Slot and event selection, with the exact interval or event.' },
+  { term: 'editable / onEventDrop / onAction', meaning: 'Drag-and-drop and Edit/Delete in event detail. Off means read-only; detail still opens.' },
+  { term: 'loading / error / onRetry', meaning: 'Per-view skeleton and an alert with retry, owned by the consumer.' },
+  {
+    term: 'workingHours / slotIntervalMinutes / locale / weekStartsOn',
+    meaning: 'Schedule shape: this demo fixes 08:00–18:00, 30 minutes, English, weeks starting Monday.',
+  },
+];
+
+type Mode = 'editable' | 'readonly';
+type DemoState = 'ready' | 'loading' | 'error';
+
+const MODE_OPTIONS = [
+  { value: 'editable', label: 'Editable' },
+  { value: 'readonly', label: 'Read only' },
+] as const;
+
+const STATE_OPTIONS = [
+  { value: 'ready', label: 'Ready' },
+  { value: 'loading', label: 'Loading' },
+  { value: 'error', label: 'Error' },
+] as const;
+
+interface DemoControlProps<T extends string> {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onValueChange: (value: T) => void;
+}
+
+/** Label + segmented single-select; selalu ada satu nilai terpilih. */
+function DemoControl<T extends string>({ label, value, options, onValueChange }: DemoControlProps<T>) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <span className="text-sm font-medium text-muted-foreground">{label}</span>
+      <SegmentedControl
+        type="single"
+        value={value}
+        onValueChange={(next) => {
+          if (next) onValueChange(next as T);
+        }}
+        aria-label={label}
+        className="max-w-full overflow-x-auto"
+      >
+        {options.map((option) => (
+          <SegmentedControlItem key={option.value} value={option.value}>
+            {option.label}
+          </SegmentedControlItem>
+        ))}
+      </SegmentedControl>
+    </div>
+  );
+}
 
 export default function CalendarPage() {
   const [view, setView] = React.useState<CalendarView>('month');
   const [date, setDate] = React.useState<Date>(DEMO_DATE);
-  const [workingHours, setWorkingHours] = React.useState<WorkingHours>(WORKING_HOUR_OPTIONS[0].value);
-  const [slotInterval, setSlotInterval] = React.useState(30);
   const [events, setEvents] = React.useState<CalendarEvent[]>(DEMO_EVENTS);
-  const [editable, setEditable] = React.useState(true);
-  const [locale, setLocale] = React.useState<typeof en | typeof id>(en);
-  const [loading, setLoading] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
-  const [lastSlot, setLastSlot] = React.useState<string | null>(null);
-  const [lastEvent, setLastEvent] = React.useState<string | null>(null);
-  const [lastDrop, setLastDrop] = React.useState<string | null>(null);
-  const [lastAction, setLastAction] = React.useState<string | null>(null);
+  const [mode, setMode] = React.useState<Mode>('editable');
+  const [demoState, setDemoState] = React.useState<DemoState>('ready');
+  const [status, setStatus] = React.useState<string | null>(null);
 
   const handleSelectSlot = (slot: CalendarSlot) => {
-    setLastSlot(`${format(slot.start, 'EEE d MMM HH:mm')}–${format(slot.end, 'HH:mm')}`);
+    setStatus(`Selected slot ${format(slot.start, 'EEE d MMM HH:mm')}–${format(slot.end, 'HH:mm')}`);
   };
 
   const handleSelectEvent = (event: CalendarEvent) => {
-    setLastEvent(event.title);
+    setStatus(`Selected ${event.title}`);
   };
 
   const handleRetry = () => {
-    setError(null);
-    setLoading(false);
+    setDemoState('ready');
     setEvents(DEMO_EVENTS);
   };
 
   const handleEventDrop = ({ id, start, end }: EventDropInfo) => {
-    setEvents((previous) =>
-      previous.map((event) => (event.id === id ? { ...event, start, end } : event))
+    const dropped = events.find((event) => event.id === id);
+    setEvents((previous) => previous.map((event) => (event.id === id ? { ...event, start, end } : event)));
+    setStatus(
+      `Moved ${dropped?.title ?? id} to ${format(start, 'EEE d MMM HH:mm')}–${format(end, 'HH:mm')}`,
     );
-    setLastDrop(`${id} → ${format(start, 'EEE d MMM HH:mm')}–${format(end, 'HH:mm')}`);
   };
 
   const handleAction = (action: 'edit' | 'delete', event: CalendarEvent) => {
-    setLastAction(`${action}: ${event.title}`);
     if (action === 'delete') {
       setEvents((previous) => previous.filter((item) => item.id !== event.id));
-      setLastEvent(null);
+      setStatus(`Deleted ${event.title}`);
+    } else {
+      setStatus(`Edit requested for ${event.title}`);
     }
+  };
+
+  const resetDemo = () => {
+    setView('month');
+    setDate(DEMO_DATE);
+    setEvents(DEMO_EVENTS);
+    setMode('editable');
+    setDemoState('ready');
+    setStatus(null);
   };
 
   return (
@@ -142,159 +311,15 @@ export default function CalendarPage() {
         eyebrow="UX Recipe Scenario"
         eyebrowIcon={CalendarDays}
         title="Calendar & Event Scheduling"
-        description="Declarative EventCalendar with toolbar navigation, month view, multi-day continuation segments, overlap columns, event detail (M-006), and pointer-based drag-and-drop. Data is supplied by the scenario; the component never fetches on its own."
+        description="See a schedule in month, week, day, or agenda view. Open an event for detail, and drag it to a new time when editing is on."
       />
 
-      <section className="space-y-3">
-        <Card>
-          <CardContent className="space-y-6 pt-6">
-            <fieldset className="space-y-3 rounded-lg border border-border p-4">
-              <legend className="px-1 text-xs font-semibold text-foreground">View &amp; period</legend>
-            <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="icon" aria-label="Demo previous" onClick={() => setDate((d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1))}>
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => setDate(DEMO_DATE)}>
-                Demo Today
-              </Button>
-              <Button type="button" variant="outline" size="icon" aria-label="Demo next" onClick={() => setDate((d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1))}>
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
+      <section aria-label="Interactive demo" className="space-y-4">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+          <DemoControl label="Mode" value={mode} options={MODE_OPTIONS} onValueChange={setMode} />
+          <DemoControl label="State" value={demoState} options={STATE_OPTIONS} onValueChange={setDemoState} />
+        </div>
 
-            <SegmentedControl
-              type="single"
-              value={view}
-              onValueChange={(v) => {
-                if (v) setView(v as CalendarView);
-              }}
-              aria-label="Calendar view"
-            >
-              {(['month', 'week', 'day', 'agenda'] as CalendarView[]).map((v) => (
-                <SegmentedControlItem key={v} value={v}>
-                  {v.charAt(0).toUpperCase() + v.slice(1)}
-                </SegmentedControlItem>
-              ))}
-            </SegmentedControl>
-
-            </div>
-            </fieldset>
-            <fieldset className="space-y-3 rounded-lg border border-border p-4">
-              <legend className="px-1 text-xs font-semibold text-foreground">Schedule</legend>
-            <div className="flex flex-wrap items-center gap-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Working hours</span>
-              {WORKING_HOUR_OPTIONS.map((option) => (
-                <Button
-                  key={option.label}
-                  type="button"
-                  variant={workingHours.start === option.value.start ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setWorkingHours(option.value)}
-                >
-                  {option.label}
-                </Button>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Locale</span>
-              {LOCALE_OPTIONS.map((option) => (
-                <Button
-                  key={option.label}
-                  type="button"
-                  variant={locale === option.value ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setLocale(option.value)}
-                >
-                  {option.label}
-                </Button>
-              ))}
-            </div>
-
-            </div>
-            </fieldset>
-            <fieldset className="space-y-3 rounded-lg border border-border p-4">
-              <legend className="px-1 text-xs font-semibold text-foreground">Data &amp; state</legend>
-            <div className="flex flex-wrap items-center gap-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Slot interval</span>
-              {[30, 60].map((minutes) => (
-                <Button
-                  key={minutes}
-                  type="button"
-                  variant={slotInterval === minutes ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setSlotInterval(minutes)}
-                >
-                  {minutes} min
-                </Button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Switch
-                id="calendar-editable"
-                checked={editable}
-                onCheckedChange={setEditable}
-                aria-describedby="calendar-editable-hint"
-              />
-              <label htmlFor="calendar-editable" className="text-xs font-medium text-muted-foreground">
-                Editable
-              </label>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Switch
-                id="calendar-loading"
-                checked={loading}
-                onCheckedChange={setLoading}
-                aria-describedby="calendar-loading-hint"
-              />
-              <label htmlFor="calendar-loading" className="text-xs font-medium text-muted-foreground">
-                Loading
-              </label>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Switch
-                id="calendar-error"
-                checked={!!error}
-                onCheckedChange={(v) => setError(v ? 'Failed to load data from server' : null)}
-                aria-describedby="calendar-error-hint"
-              />
-              <label htmlFor="calendar-error" className="text-xs font-medium text-muted-foreground">
-                Error
-              </label>
-            </div>
-
-            <p className="w-full text-sm text-muted-foreground">
-              Demo state — view: {view} · date: {format(date, 'EEEE, d MMMM yyyy')} · working hours:{' '}
-              {workingHours.start}–{workingHours.end} · interval: {slotInterval} min · editable:{' '}
-              {editable ? 'on' : 'off'} · locale:{' '}
-              {locale === id ? 'Bahasa Indonesia' : 'English'} · loading:{loading ? 'on' : 'off'} ·
-              error:{error ? 'on' : 'off'}
-            </p>
-            <p id="calendar-editable-hint" className="w-full text-xs text-muted-foreground">
-              Editable turns on drag-and-drop of timed blocks and the Edit/Delete actions in event detail. Turn it
-              off for read-only mode; detail can still be opened.
-            </p>
-            <p id="calendar-loading-hint" className="w-full text-xs text-muted-foreground">
-              Loading shows a per-view skeleton grid with aria-busy and temporarily disables navigation.
-            </p>
-            <p id="calendar-error-hint" className="w-full text-xs text-muted-foreground">
-              Error shows an alert role=&quot;alert&quot; with a text message and a retry button that calls
-              onRetry (demo handler outside the component).
-            </p>
-            <p className="w-full text-sm text-muted-foreground" aria-live="polite">
-              Selected slot: {lastSlot ?? 'none yet'} · selected event: {lastEvent ?? 'none yet'} · drop:{' '}
-              {lastDrop ?? 'none yet'} · action: {lastAction ?? 'none yet'}
-            </p>
-            </div>
-            </fieldset>
-          </CardContent>
-        </Card>
         <div className="w-full min-w-0 overflow-x-auto">
           <EventCalendar
             events={events}
@@ -302,110 +327,128 @@ export default function CalendarPage() {
             onViewChange={setView}
             currentDate={date}
             onDateChange={setDate}
-            locale={locale}
+            locale={enUS}
             weekStartsOn={1}
-            workingHours={workingHours}
-            slotIntervalMinutes={slotInterval}
-            loading={loading}
-            error={error}
+            workingHours={DEMO_WORKING_HOURS}
+            slotIntervalMinutes={DEMO_SLOT_INTERVAL}
+            loading={demoState === 'loading'}
+            error={demoState === 'error' ? 'Failed to load events. Check your connection, then try again.' : null}
             onRetry={handleRetry}
             onSelectSlot={handleSelectSlot}
             onSelectEvent={handleSelectEvent}
-            editable={editable}
+            editable={mode === 'editable'}
             onEventDrop={handleEventDrop}
             onAction={handleAction}
           />
         </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p role="status" className="text-sm text-muted-foreground">
+            {status ?? 'No selection yet — select a slot or an event in the calendar.'}
+          </p>
+          <Button variant="ghost" size="sm" onClick={resetDemo} className="gap-1.5">
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            Reset demo
+          </Button>
+        </div>
       </section>
 
-      <Card>
-        <CardContent className="space-y-3 pt-6">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <FileText className="h-4 w-4 text-muted-foreground" />
-            Pattern notes
-          </h2>
-          <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
-            <li>
-              <UserRound className="mr-1 inline h-3.5 w-3.5" aria-hidden />
-              Controlled via currentDate and view; the demo panel above drives them from outside the component.
+      <section id="views" aria-labelledby="views-heading" className="space-y-4 scroll-mt-20">
+        <SectionHeading
+          id="views-heading"
+          title="Same events, four jobs"
+          description="Switch the view in the calendar toolbar — each view answers a different question."
+        />
+        <ul className="grid gap-px overflow-hidden rounded-xl border border-border bg-border grid-cols-2 lg:grid-cols-4">
+          {VIEW_SPECIMENS.map((specimen) => (
+            <li key={specimen.name} className="flex flex-col bg-card">
+              <div className="flex flex-col gap-1 border-b border-dashed border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <code className="font-mono text-sm">{specimen.prop}</code>
+                <span className="text-xs text-muted-foreground">{specimen.name}</span>
+              </div>
+              <div aria-hidden="true" className="flex min-h-24 flex-1 items-center justify-center p-4 sm:min-h-28">
+                {specimen.visual}
+              </div>
+              <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">{specimen.caption}</p>
             </li>
-            <li>
-              <MousePointerClick className="mr-1 inline h-3.5 w-3.5" aria-hidden />
-              Week and Day render a 24-hour time grid. Click or focus a slot and press Enter/Space to trigger
-              onSelectSlot with the exact interval range.
-            </li>
-            <li>
-              Multi-day events render one segment per day in month cells and the all-day strip, with ▸/◂ glyphs and
-              screen-reader text instead of color alone.
-            </li>
-            <li>
-              Event detail (M-006) opens as a desktop popover or mobile sheet. Escape closes it and returns focus to the
-              originating event.
-            </li>
-          </ul>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-muted-foreground">
-              <caption className="py-2 text-left text-xs font-semibold text-foreground">How the demo controls map to the calendar</caption>
-              <thead>
-                <tr className="border-b border-border text-left text-xs text-foreground">
-                  <th scope="col" className="py-1 pr-4 font-semibold">Control</th>
-                  <th scope="col" className="py-1 pr-4 font-semibold">What changes</th>
-                  <th scope="col" className="py-1 font-semibold">Calendar response</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="border-b border-border/50">
-                  <td className="py-1 pr-4">View switcher</td>
-                  <td className="py-1 pr-4">Month / Week / Day / Agenda</td>
-                  <td className="py-1">Grid re-renders for the active view without losing the active date.</td>
-                </tr>
-                <tr className="border-b border-border/50">
-                  <td className="py-1 pr-4">Working hours · Slot interval</td>
-                  <td className="py-1 pr-4">08–18 / 09–17 · 30 / 60 min</td>
-                  <td className="py-1">Off-hours shade and the time grid reflow; empty slots stay selectable.</td>
-                </tr>
-                <tr className="border-b border-border/50">
-                  <td className="py-1 pr-4">Locale</td>
-                  <td className="py-1 pr-4">English / Bahasa Indonesia</td>
-                  <td className="py-1">Day and month names and the week start follow the locale prop.</td>
-                </tr>
-                <tr className="border-b border-border/50">
-                  <td className="py-1 pr-4">Loading</td>
-                  <td className="py-1 pr-4">On / Off</td>
-                  <td className="py-1">Per-view skeleton (month 7×6, week columns, day rows, agenda rows) with aria-busy.</td>
-                </tr>
-                <tr className="border-b border-border/50">
-                  <td className="py-1 pr-4">Error · Editable</td>
-                  <td className="py-1 pr-4">On / Off</td>
-                  <td className="py-1">Error alert with retry (onRetry); drag-and-drop and Edit/Delete actions.</td>
-                </tr>
-                <tr>
-                  <td className="py-1 pr-4">Agenda (empty)</td>
-                  <td className="py-1 pr-4">No events in period</td>
-                  <td className="py-1">Empty state with role=&quot;status&quot; and a &quot;Create event&quot; consumer CTA.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+          ))}
+        </ul>
+      </section>
 
-      <Card>
-        <CardContent className="space-y-3 pt-6">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <UserRound className="h-4 w-4 text-muted-foreground" />
-            Accessibility notes
-          </h2>
-          <ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
-            <li>The grid uses role=&quot;grid&quot;, cells role=&quot;gridcell&quot;, and events are named buttons (title + time + category).</li>
-            <li>The view-switcher toolbar uses radiogroup; period and view changes are announced via a live region (aria-live=&quot;polite&quot;).</li>
-            <li>The primary-token focus ring (2px) is visible in light and dark mode; slots and events are keyboard-operable only.</li>
-            <li>Status and category are never conveyed by color alone (there is text, labels, and badges).</li>
-            <li>prefers-reduced-motion is honored; animations are disabled when the user enables it.</li>
-            <li>All demo handlers are mocks (log/toast) outside the component; the component itself never calls an API.</li>
-          </ul>
-        </CardContent>
-      </Card>
+      <section id="edge-cases" aria-labelledby="edge-cases-heading" className="space-y-4 scroll-mt-20">
+        <SectionHeading id="edge-cases-heading" title="Try to break it" />
+        <ul className="grid gap-6 md:grid-cols-3">
+          {BREAK_CASES.map((item) => (
+            <li key={item.input} className="space-y-2 border-t-2 border-highlight pt-4">
+              <p className="font-mono text-2xl font-bold">{item.input}</p>
+              <p className="text-sm">{item.action}</p>
+              <p className="text-sm text-muted-foreground">{item.outcome}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section id="accessibility" aria-labelledby="accessibility-heading" className="space-y-4 scroll-mt-20">
+        <SectionHeading
+          id="accessibility-heading"
+          title="Keyboard & screen readers"
+          description="Focus a slot or an event in the calendar, then use these keys."
+        />
+        <div className="grid gap-6 lg:grid-cols-5">
+          <dl className="self-start rounded-xl border border-border bg-card px-4 lg:col-span-2">
+            {SHORTCUTS.map((shortcut) => (
+              <div
+                key={shortcut.label}
+                className="flex items-center justify-between gap-4 border-b border-border py-3 last:border-b-0"
+              >
+                <dt className="text-sm">{shortcut.label}</dt>
+                <dd className="flex items-center gap-1">
+                  {shortcut.keys.map((key) => (
+                    <Kbd key={key}>{key}</Kbd>
+                  ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <dl className="lg:col-span-3">
+            {ARIA_NOTES.map((note) => (
+              <div
+                key={note.term}
+                className="grid gap-1 border-b border-border py-3 first:pt-0 last:border-b-0 sm:grid-cols-[9rem_1fr] sm:gap-4"
+              >
+                <dt className="font-mono text-sm font-medium">{note.term}</dt>
+                <dd className="text-sm text-muted-foreground">{note.meaning}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <section id="implementation" aria-labelledby="implementation-heading" className="space-y-4 scroll-mt-20">
+        <SectionHeading id="implementation-heading" title="Drop it in" />
+        <div className="grid gap-6 lg:grid-cols-5">
+          <div className="space-y-4 lg:col-span-2">
+            <dl className="space-y-4">
+              {CONTRACT.map((item) => (
+                <div key={item.term} className="space-y-1 border-l-2 border-highlight pl-4">
+                  <dt className="font-mono text-sm font-medium">{item.term}</dt>
+                  <dd className="text-sm text-muted-foreground">{item.meaning}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="max-w-prose text-xs text-muted-foreground">
+              Event detail opens as a popover on desktop and a sheet on mobile. Closing it returns focus to the
+              event that opened it.
+            </p>
+          </div>
+          <CodeBlock
+            filename="CalendarDemo.tsx"
+            language="tsx"
+            code={RECIPE}
+            className="min-w-0 self-start lg:col-span-3"
+          />
+        </div>
+      </section>
     </div>
   );
 }
