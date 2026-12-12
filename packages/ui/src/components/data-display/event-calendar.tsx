@@ -1409,7 +1409,7 @@ export function EventCalendar({
                         type="button"
                         disabled={loading}
                         onClick={(domEvent) => handleEventClick(event, domEvent.currentTarget)}
-                        className="flex items-center justify-between gap-2 rounded border border-border/50 bg-background px-3 py-2 text-left text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-accent/40"
+                        className="flex w-full items-center justify-between gap-2 rounded border border-border/50 bg-background px-3 py-2 text-left text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-accent/40"
                         aria-label={formatDetailRange(event, locale)}
                       >
                         <div className="min-w-0 flex-1">

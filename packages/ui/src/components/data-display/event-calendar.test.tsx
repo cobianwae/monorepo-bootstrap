@@ -725,6 +725,8 @@ describe('EventCalendar agenda', () => {
     const keynoteTitle = screen.getByText('Keynote');
     const keynoteBtn = keynoteTitle.closest('button');
     expect(keynoteBtn).toBeInstanceOf(HTMLButtonElement);
+    // Baris agenda melebar penuh panel (tombol tidak melebar otomatis tanpa w-full).
+    expect(keynoteBtn!.className).toContain('w-full');
     fireEvent.click(keynoteBtn!);
     expect(onSelectEvent).toHaveBeenCalledTimes(1);
     expect((onSelectEvent.mock.calls[0][0] as CalendarEvent).id).toBe('keynote');
