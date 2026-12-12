@@ -17,18 +17,24 @@ import { SectionHeading } from '../../../../components/section-heading';
 import {
   DEMO_RESOURCES,
   DEMO_ROLES,
+  MODULE_RESOURCES,
   WIDE_ROLES,
   applyDirtyDemo,
+  applyDirtyModuleDemo,
   buildCustomRolePermissions,
   buildDemoValue,
+  buildModuleValue,
+  buildWideModuleValue,
   buildWideValue,
   createCustomRoleId,
   demoLocked,
+  moduleDemoLocked,
 } from './_lib/demo-data';
 import { PERMISSION_MATRIX_RECIPE } from './_lib/recipe';
 
 type Scenario = 'demo' | 'dirty' | 'wide' | 'empty' | 'invalid' | 'loading' | 'error';
 type Density = 'default' | 'compact';
+type Structure = 'flat' | 'tree';
 
 const SCENARIOS: { id: Scenario; label: string }[] = [
   { id: 'demo', label: 'Default' },
@@ -111,9 +117,11 @@ const SHORTCUTS = [
   { label: 'Toggle row / column / all', keys: ['Enter'] },
   { label: 'Start / end of row', keys: ['Home', 'End'] },
   { label: 'Corner of the grid', keys: ['Ctrl + Home'] },
+  { label: 'Collapse / expand a module', keys: ['←', '→'] },
 ];
 
 const ARIA_NOTES = [
+  { term: 'role="treegrid"', meaning: 'With module rows the grid becomes a treegrid: module rows carry aria-expanded, action rows aria-level 2. Flat resources keep role="grid".' },
   { term: 'role="grid"', meaning: 'One named grid; role headers are columnheader and resource headers are rowheader.' },
   { term: 'Mixed (◐)', meaning: 'A header is partly granted. Its checkbox reports the indeterminate state, not just on or off.' },
   { term: 'aria-disabled', meaning: 'Locked cells stay focusable but disabled, with the policy reason available instead of silence.' },
@@ -122,6 +130,7 @@ const ARIA_NOTES = [
 ];
 
 const CONTRACT = [
+  { term: 'resources[].parentId', meaning: 'Point an action at its module to get a group row. Values and diffs only ever carry action (leaf) ids — the module id is never a value key.' },
   { term: 'value / onValueChange', meaning: 'Controlled nested map in, next map plus diff out. Merge it back so filtered-out roles keep their edits.' },
   { term: 'initialValue', meaning: 'Baseline for the unsaved banner. Move it only after a successful save.' },
   { term: 'locked', meaning: 'Return a reason string to lock a cell, or null to leave it editable.' },
@@ -166,6 +175,7 @@ function isInteractiveScenario(scenario: Scenario): boolean {
 export default function PermissionMatrixPage() {
   const [scenario, setScenario] = React.useState<Scenario>('demo');
   const [density, setDensity] = React.useState<Density>('default');
+  const [structure, setStructure] = React.useState<Structure>('flat');
   const [roles, setRoles] = React.useState<PermissionRole[]>(DEMO_ROLES);
   const [value, setValue] = React.useState<PermissionValue>(buildDemoValue);
   const [saved, setSaved] = React.useState<PermissionValue>(buildDemoValue);
@@ -176,11 +186,20 @@ export default function PermissionMatrixPage() {
   const [addError, setAddError] = React.useState('');
   const [notice, setNotice] = React.useState('');
 
-  const selectScenario = (next: Scenario) => {
+  const selectScenario = (next: Scenario, structureOverride?: Structure) => {
+    const activeStructure = structureOverride ?? structure;
+    const isTree = activeStructure === 'tree';
     const isWide = next === 'wide';
     const nextRoles = isWide ? WIDE_ROLES : DEMO_ROLES;
-    const base = isWide ? buildWideValue() : buildDemoValue();
-    const start = next === 'dirty' ? applyDirtyDemo(base) : base;
+    const base = isTree
+      ? isWide
+        ? buildWideModuleValue()
+        : buildModuleValue()
+      : isWide
+        ? buildWideValue()
+        : buildDemoValue();
+    const start =
+      next === 'dirty' ? (isTree ? applyDirtyModuleDemo(base) : applyDirtyDemo(base)) : base;
 
     setScenario(next);
     setRoles(nextRoles);
@@ -194,12 +213,19 @@ export default function PermissionMatrixPage() {
     setNotice('');
   };
 
-  const resetDemo = React.useCallback(() => {
+  const switchStructure = (next: Structure) => {
+    setStructure(next);
+    selectScenario('demo', next);
+  };
+
+  const resetDemo = () => {
     setDensity('default');
-    selectScenario('demo');
-  }, []);
+    setStructure('flat');
+    selectScenario('demo', 'flat');
+  };
 
   const interactive = isInteractiveScenario(scenario);
+  const activeResources = structure === 'tree' ? MODULE_RESOURCES : DEMO_RESOURCES;
   const normalizedQuery = roleQuery.trim().toLowerCase();
 
   const visibleRoles = React.useMemo(() => {
@@ -233,7 +259,7 @@ export default function PermissionMatrixPage() {
     }
 
     const id = createCustomRoleId(trimmed, roles);
-    const clonedPermissions = buildCustomRolePermissions(value, DEMO_RESOURCES, cloneFromRole);
+    const clonedPermissions = buildCustomRolePermissions(value, activeResources, cloneFromRole);
     const nextRole: PermissionRole = { id, label: trimmed };
 
     setRoles((current) => [...current, nextRole]);
@@ -274,7 +300,20 @@ export default function PermissionMatrixPage() {
             ]}
             onValueChange={setDensity}
           />
-          <p className="text-xs text-muted-foreground">“Viewer × Delete” is locked by policy.</p>
+          <DemoControl
+            label="Structure"
+            value={structure}
+            options={[
+              { value: 'flat', label: 'Flat' },
+              { value: 'tree', label: 'Module tree' },
+            ]}
+            onValueChange={switchStructure}
+          />
+          <p className="text-xs text-muted-foreground">
+            {structure === 'tree'
+              ? '“Viewer × Delete” is locked by policy in every module.'
+              : '“Viewer × Delete” is locked by policy.'}
+          </p>
         </div>
 
         {interactive && (
@@ -407,7 +446,7 @@ export default function PermissionMatrixPage() {
         ) : (
           <PermissionMatrix
             roles={matrixRoles}
-            resources={DEMO_RESOURCES}
+            resources={activeResources}
             value={value}
             initialValue={saved}
             density={density}
@@ -424,7 +463,7 @@ export default function PermissionMatrixPage() {
             onEmptyAction={() => selectScenario('demo')}
             loading={scenario === 'loading'}
             error={scenario === 'error' ? 'The data source is unavailable' : null}
-            locked={demoLocked}
+            locked={structure === 'tree' ? moduleDemoLocked : demoLocked}
           />
         )}
 
@@ -458,6 +497,34 @@ export default function PermissionMatrixPage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section id="module-tree" aria-labelledby="module-tree-heading" className="space-y-4 scroll-mt-20">
+        <SectionHeading
+          id="module-tree-heading"
+          title="Modules first, actions underneath"
+          description="Switch Structure to “Module tree” above: Articles, Users, and Billing become group rows; Read, Create, Update, and Delete sit underneath each one."
+        />
+        <div className="max-w-prose space-y-3 text-sm text-muted-foreground">
+          <p>
+            A module row never stores a value. Its cell is a tri-state aggregate of that role&rsquo;s
+            actions in the module — all on, some on (◐), or none — and clicking it toggles every
+            action at once. Collapsing a module is presentation only: column, row, and “all” toggles
+            still reach the hidden actions, and the live region announces how many permissions changed.
+          </p>
+          <p>
+            Locks stay per action: a locked <span className="text-foreground">Viewer × Articles · Delete</span> is
+            excluded from the aggregate, so the module can still read as fully granted for everything
+            editable. Rules like “Update implies Read” are product policy, not component behaviour —
+            enforce them in your <code className="font-mono text-foreground">onValueChange</code> handler
+            or by locking, never expect the matrix to infer them.
+          </p>
+          <p>
+            Keep the tree two levels deep. When modules grow into the dozens and cross-module
+            comparison stops mattering, switch to a module-first master-detail view instead of
+            nesting deeper.
+          </p>
+        </div>
       </section>
 
       <section id="edge-cases" aria-labelledby="edge-cases-heading" className="space-y-4 scroll-mt-20">

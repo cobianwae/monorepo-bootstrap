@@ -75,6 +75,21 @@ describe('PermissionMatrixPage', () => {
     expect(screen.getByText('2 unsaved changes')).toBeTruthy();
   });
 
+  it('struktur Module tree merender treegrid, agregat modul, dan collapse menyembunyikan aksi', () => {
+    render(<PermissionMatrixPage />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Module tree' }));
+
+    const grid = screen.getByRole('treegrid', { name: 'Role and resource permission matrix' });
+    expect(within(grid).getAllByRole('row')).toHaveLength(1 + 3 + 12);
+    expect(screen.getByRole('heading', { level: 2, name: 'Modules first, actions underneath' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: /Editor × Articles module, partially selected/ })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Editor × Articles · Read, on' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Articles module' }));
+    expect(screen.queryByRole('checkbox', { name: 'Editor × Articles · Read, on' })).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Editor × Users · Read, on' })).toBeTruthy();
+  });
+
   it('menambah custom role dengan clone izin dan menolak duplikat', () => {
     render(<PermissionMatrixPage />);
     fireEvent.click(screen.getByRole('button', { name: 'Add role' }));

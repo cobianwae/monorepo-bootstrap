@@ -85,6 +85,83 @@ export function buildWideValue(): PermissionValue {
   );
 }
 
+/** CR-102: module tree dataset — modules (grup) × actions (daun). */
+export const MODULE_RESOURCES: PermissionResource[] = [
+  { id: 'articles', label: 'Articles' },
+  { id: 'articles-read', label: 'Read', parentId: 'articles' },
+  { id: 'articles-create', label: 'Create', parentId: 'articles' },
+  { id: 'articles-update', label: 'Update', parentId: 'articles' },
+  { id: 'articles-delete', label: 'Delete', parentId: 'articles' },
+  { id: 'users', label: 'Users' },
+  { id: 'users-read', label: 'Read', parentId: 'users' },
+  { id: 'users-create', label: 'Create', parentId: 'users' },
+  { id: 'users-update', label: 'Update', parentId: 'users' },
+  { id: 'users-delete', label: 'Delete', parentId: 'users' },
+  { id: 'billing', label: 'Billing' },
+  { id: 'billing-read', label: 'Read', parentId: 'billing' },
+  { id: 'billing-create', label: 'Create', parentId: 'billing' },
+  { id: 'billing-update', label: 'Update', parentId: 'billing' },
+  { id: 'billing-delete', label: 'Delete', parentId: 'billing' },
+];
+
+const MODULE_LEAVES = MODULE_RESOURCES.filter((resource) => resource.parentId);
+
+const MODULE_GRANTS: Record<string, string[]> = {
+  admin: MODULE_LEAVES.map((resource) => resource.id),
+  editor: ['articles-read', 'articles-create', 'articles-update', 'users-read'],
+  penulis: ['articles-read', 'articles-create', 'articles-update'],
+  komentator: ['articles-read'],
+  viewer: ['articles-read', 'users-read', 'billing-read'],
+};
+
+/** Demo policy lock for the tree: Viewer cannot delete in any module. */
+export function moduleDemoLocked(role: string, resource: string): string | null {
+  return role === 'viewer' && resource.endsWith('-delete') ? DEMO_LOCK_REASON : null;
+}
+
+export function buildModuleValue(): PermissionValue {
+  return Object.fromEntries(
+    DEMO_ROLES.map((role) => [
+      role.id,
+      Object.fromEntries(
+        MODULE_LEAVES.map((resource) => [
+          resource.id,
+          MODULE_GRANTS[role.id]?.includes(resource.id) ?? false,
+        ]),
+      ),
+    ]),
+  );
+}
+
+/** Deterministic module-tree permissions for the 20-role workspace dataset. */
+export function buildWideModuleValue(): PermissionValue {
+  const core = buildModuleValue();
+  return Object.fromEntries(
+    WIDE_ROLES.map((role, roleIndex) => {
+      if (core[role.id]) return [role.id, { ...core[role.id] }];
+      return [
+        role.id,
+        Object.fromEntries(
+          MODULE_LEAVES.map((resource, resourceIndex) => [
+            resource.id,
+            !resource.id.endsWith('-delete') && (roleIndex + resourceIndex) % 3 !== 0,
+          ]),
+        ),
+      ];
+    }),
+  );
+}
+
+/** Three unsaved changes on module leaves: two enabled, one disabled. */
+export function applyDirtyModuleDemo(base: PermissionValue): PermissionValue {
+  return {
+    ...base,
+    editor: { ...base.editor, 'articles-delete': true },
+    penulis: { ...base.penulis, 'articles-update': false },
+    viewer: { ...base.viewer, 'articles-create': true },
+  };
+}
+
 /** Three unsaved changes from baseline: two enabled, one disabled. */
 export function applyDirtyDemo(base: PermissionValue): PermissionValue {
   return {
@@ -120,7 +197,10 @@ export function buildCustomRolePermissions(
   sourceRoleId: string,
 ): Record<string, boolean> {
   const source = sourceRoleId ? value[sourceRoleId] : undefined;
+  const groupIds = new Set(resources.map((resource) => resource.parentId).filter(Boolean));
   return Object.fromEntries(
-    resources.map((resource) => [resource.id, Boolean(source?.[resource.id])]),
+    resources
+      .filter((resource) => !groupIds.has(resource.id))
+      .map((resource) => [resource.id, Boolean(source?.[resource.id])]),
   );
 }

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { cva } from 'class-variance-authority';
-import { Lock } from 'lucide-react';
+import { ChevronDown, ChevronRight, Lock } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Checkbox } from '../base/checkbox';
 import { Badge } from '../base/badge';
@@ -106,13 +106,42 @@ export function PermissionMatrix({
   onEmptyAction,
 }: PermissionMatrixComponentProps) {
   const roleIds = roles.map(({ id }) => id);
-  const resourceIds = resources.map(({ id }) => id);
+  // CR-102: struktur tree dua tingkat. Resource yang dirujuk sebagai induk
+  // adalah baris grup (modul); nilai hanya hidup di resource daun.
+  const parentIds = new Set(resources.map(({ parentId }) => parentId).filter(Boolean));
+  const isGroup = (id: ResourceId): boolean => parentIds.has(id);
+  const childrenOf = (id: ResourceId) => resources.filter((item) => item.parentId === id);
+  const hasTree = resources.some((item) => item.parentId);
+  const leafIds = resources.filter((item) => !isGroup(item.id)).map(({ id }) => id);
+  const treeError = ((): string | null => {
+    if (!hasTree) return null;
+    const byId = new Map(resources.map((item) => [item.id, item]));
+    for (const item of resources) {
+      if (!item.parentId) continue;
+      const parent = byId.get(item.parentId);
+      if (!parent) return `Resource "${item.id}" points to a missing parent "${item.parentId}".`;
+      if (parent.parentId) return `Resource tree is deeper than two levels at "${item.id}".`;
+    }
+    return null;
+  })();
+  const [collapsed, setCollapsed] = React.useState<ReadonlySet<ResourceId>>(new Set());
+  type VisibleRow = { id: ResourceId; label: string; level: 1 | 2; group: boolean; parentLabel?: string };
+  const visibleRows: VisibleRow[] = [];
+  for (const item of resources) {
+    if (item.parentId) continue;
+    const group = isGroup(item.id);
+    visibleRows.push({ id: item.id, label: item.label, level: 1, group });
+    if (group && !collapsed.has(item.id)) {
+      for (const child of childrenOf(item.id)) visibleRows.push({ id: child.id, label: child.label, level: 2, group: false, parentLabel: item.label });
+    }
+  }
+  const visibleRowIds = visibleRows.map(({ id }) => id);
   const [snapshot, setSnapshot] = React.useState<PermissionValue | null>(null);
   if (snapshot === null && !loading && !error && roles.length && resources.length) {
-    setSnapshot(cloneValue(value, roleIds, resourceIds));
+    setSnapshot(cloneValue(value, roleIds, leafIds));
   }
   const baseline = initialValue ?? snapshot ?? value;
-  const changes = diffValues(baseline, value, roleIds, resourceIds);
+  const changes = diffValues(baseline, value, roleIds, leafIds);
   const [listOpen, setListOpen] = React.useState(false);
   const [announcement, setAnnouncement] = React.useState('');
   const [focusTarget, setFocusTarget] = React.useState<FocusTarget>({ kind: 'all' });
@@ -130,8 +159,8 @@ export function PermissionMatrix({
   };
   const invalidId = duplicateId(roles) ?? duplicateId(resources);
   React.useEffect(() => {
-    if (!loading && (error || invalidId)) alertRef.current?.focus();
-  }, [error, invalidId, loading]);
+    if (!loading && (error || invalidId || treeError)) alertRef.current?.focus();
+  }, [error, invalidId, treeError, loading]);
 
   React.useEffect(() => {
     if (!mountedRef.current) {
@@ -145,15 +174,22 @@ export function PermissionMatrix({
   }, [focusTarget]);
 
   const isOn = (role: RoleId, resource: ResourceId): boolean => value[role]?.[resource] ?? false;
+  /** Label tampilan resource; anak tree dikualifikasi induknya ("Articles · Read"). */
+  const resourceLabelOf = (resource: ResourceId): string => {
+    const item = resources.find((entry) => entry.id === resource);
+    if (!item) return resource;
+    if (!item.parentId) return item.label;
+    const parent = resources.find((entry) => entry.id === item.parentId);
+    return parent ? `${parent.label} · ${item.label}` : item.label;
+  };
   const labelOf = (role: RoleId, resource: ResourceId): string => {
     const roleLabel = roles.find((item) => item.id === role)?.label ?? role;
-    const resourceLabel = resources.find((item) => item.id === resource)?.label ?? resource;
-    return `${roleLabel} × ${resourceLabel}`;
+    return `${roleLabel} × ${resourceLabelOf(resource)}`;
   };
   const emit = (next: PermissionValue, diff: PermissionDiff[]): void => {
     if (!diff.length) return;
     onValueChange?.(next, diff);
-    const dirty = diffValues(baseline, next, roleIds, resourceIds).length;
+    const dirty = diffValues(baseline, next, roleIds, leafIds).length;
     const dirtySuffix = dirty > 0 ? `; ${dirty} unsaved changes` : '; no changes';
     if (diff.length === 1) {
       setAnnouncement(`${labelOf(diff[0].role, diff[0].resource)} ${diff[0].to ? 'on' : 'off'}${dirtySuffix}`);
@@ -181,7 +217,7 @@ export function PermissionMatrix({
       return;
     }
     const to = !unlocked.every(({ role, resource }) => isOn(role, resource));
-    const next = cloneValue(value, roleIds, resourceIds);
+    const next = cloneValue(value, roleIds, leafIds);
     const diff: PermissionDiff[] = [];
     for (const pair of unlocked) {
       const from = isOn(pair.role, pair.resource);
@@ -191,19 +227,50 @@ export function PermissionMatrix({
     }
     emit(next, diff);
   };
-  const toggleRow = (resource: ResourceId): void =>
-    togglePairs(roleIds.map((role) => ({ role, resource })));
+  const toggleRow = (resource: ResourceId): void => {
+    // Baris grup men-toggle seluruh daun anaknya (termasuk yang sedang
+    // tertutup — collapse hanya urusan tampilan); baris daun seperti biasa.
+    const targets = isGroup(resource) ? childrenOf(resource).map(({ id }) => id) : [resource];
+    togglePairs(roleIds.flatMap((role) => targets.map((target) => ({ role, resource: target }))));
+  };
   const toggleColumn = (role: RoleId): void =>
-    togglePairs(resourceIds.map((resource) => ({ role, resource })));
+    togglePairs(leafIds.map((resource) => ({ role, resource })));
   const toggleAll = (): void =>
-    togglePairs(roleIds.flatMap((role) => resourceIds.map((resource) => ({ role, resource }))));
+    togglePairs(roleIds.flatMap((role) => leafIds.map((resource) => ({ role, resource }))));
+  const setExpanded = (id: ResourceId, expanded: boolean): void => {
+    setCollapsed((previous) => {
+      const next = new Set(previous);
+      if (expanded) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    // Anak yang terfokus hilang dari render saat grup dilipat: fokus ke induk.
+    if (!expanded && focusTarget.kind !== 'all' && focusTarget.kind !== 'column') {
+      const focused = focusTarget.resource;
+      if (childrenOf(id).some((child) => child.id === focused)) {
+        setFocusTarget({ kind: 'row', resource: id });
+      }
+    }
+  };
 
   const columnState = (role: RoleId): { state: HeaderState; unlocked: number; lockedCount: number } => {
     const unlockedVals: boolean[] = [];
     let lockedCount = 0;
-    for (const res of resources) {
-      if (getLocked(locked, role, res.id)) lockedCount += 1;
-      else unlockedVals.push(isOn(role, res.id));
+    for (const leafId of leafIds) {
+      if (getLocked(locked, role, leafId)) lockedCount += 1;
+      else unlockedVals.push(isOn(role, leafId));
+    }
+    return { state: unlockedVals.length ? stateOf(unlockedVals) : 'unchecked', unlocked: unlockedVals.length, lockedCount };
+  };
+  /** Agregat tri-state baris grup: per role (sel grup) atau seluruh role (header grup). */
+  const groupState = (id: ResourceId, onlyRole?: RoleId): { state: HeaderState; unlocked: number; lockedCount: number } => {
+    const unlockedVals: boolean[] = [];
+    let lockedCount = 0;
+    for (const child of childrenOf(id)) {
+      for (const role of onlyRole ? [{ id: onlyRole }] : roles) {
+        if (getLocked(locked, role.id, child.id)) lockedCount += 1;
+        else unlockedVals.push(isOn(role.id, child.id));
+      }
     }
     return { state: unlockedVals.length ? stateOf(unlockedVals) : 'unchecked', unlocked: unlockedVals.length, lockedCount };
   };
@@ -216,7 +283,7 @@ export function PermissionMatrix({
     }
     return { state: unlockedVals.length ? stateOf(unlockedVals) : 'unchecked', unlocked: unlockedVals.length, lockedCount };
   };
-  const allPairs = roleIds.flatMap((role) => resourceIds.map((resource) => ({ role, resource })));
+  const allPairs = roleIds.flatMap((role) => leafIds.map((resource) => ({ role, resource })));
   const unlockedPairs = allPairs.filter(({ role, resource }) => !getLocked(locked, role, resource));
   const allState = unlockedPairs.length
     ? stateOf(unlockedPairs.map(({ role, resource }) => isOn(role, resource)))
@@ -246,11 +313,24 @@ export function PermissionMatrix({
         return;
       }
       if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+      // Treegrid: pada header baris grup, Kanan membuka / Kiri menutup grup.
+      if (target.kind === 'row' && isGroup(target.resource)) {
+        if (event.key === 'ArrowRight' && collapsed.has(target.resource)) {
+          event.preventDefault();
+          setExpanded(target.resource, true);
+          return;
+        }
+        if (event.key === 'ArrowLeft' && !collapsed.has(target.resource)) {
+          event.preventDefault();
+          setExpanded(target.resource, false);
+          return;
+        }
+      }
       event.preventDefault();
       const items: FocusTarget[] = [
         { kind: 'all' },
         ...roleIds.map((role): FocusTarget => ({ kind: 'column', role })),
-        ...resourceIds.flatMap((resource) => [
+        ...visibleRowIds.flatMap((resource) => [
           { kind: 'row', resource } as FocusTarget,
           ...roleIds.map((role): FocusTarget => ({ kind: 'cell', role, resource })),
         ]),
@@ -264,7 +344,7 @@ export function PermissionMatrix({
       // Baris header (all + kolom): 0..roles.length. Baris resource i:
       // header di 1 + R + i * (R + 1), sel-sel setelahnya.
       const rowIndex = target.kind === 'cell' || target.kind === 'row'
-        ? resourceIds.indexOf(target.resource)
+        ? visibleRowIds.indexOf(target.resource)
         : -1;
       const rowStart = rowIndex < 0 ? 0 : 1 + roles.length + rowIndex * (roles.length + 1);
       const rowEnd = rowIndex < 0 ? roles.length : Math.min(items.length - 1, rowStart + roles.length);
@@ -274,14 +354,14 @@ export function PermissionMatrix({
       else if (event.key === 'End') nextIndex = rowEnd;
       else if (event.key === 'ArrowRight') nextIndex = Math.min(rowEnd, nextIndex + 1);
       else if (event.key === 'ArrowLeft') nextIndex = Math.max(rowStart, nextIndex - 1);
-      else if (event.key === 'ArrowDown' && rowIndex < resources.length - 1) nextIndex += roles.length + 1;
+      else if (event.key === 'ArrowDown' && rowIndex < visibleRowIds.length - 1) nextIndex += roles.length + 1;
       else if (event.key === 'ArrowUp' && rowIndex >= 0) nextIndex -= roles.length + 1;
       setFocusTarget(items[nextIndex]);
     },
   });
   const handleReset = (): void => {
-    const next = cloneValue(baseline, roleIds, resourceIds);
-    const diff = diffValues(value, next, roleIds, resourceIds);
+    const next = cloneValue(baseline, roleIds, leafIds);
+    const diff = diffValues(value, next, roleIds, leafIds);
     if (!diff.length) return;
     emit(next, diff);
     setListOpen(false);
@@ -319,6 +399,15 @@ export function PermissionMatrix({
       </Alert>
     );
   }
+  if (treeError) {
+    return (
+      <Alert ref={alertRef} tabIndex={-1} role="alert" variant="destructive" className={className}>
+        <AlertTitle>Invalid permission data</AlertTitle>
+        <AlertDescription>{treeError}</AlertDescription>
+        <Button className="mt-3" size="sm" onClick={onLoadExample}>Load example</Button>
+      </Alert>
+    );
+  }
   if (!roles.length || !resources.length) {
     return (
       <EmptyState
@@ -352,9 +441,9 @@ export function PermissionMatrix({
             <li key={JSON.stringify([change.role, change.resource])} className="flex flex-wrap items-center gap-2">
               <span>{labelOf(change.role, change.resource)}: {change.from ? 'on' : 'off'} → {change.to ? 'on' : 'off'}</span>
               <Button size="sm" variant="outline" onClick={() => {
-                const next = cloneValue(value, roleIds, resourceIds);
+                const next = cloneValue(value, roleIds, leafIds);
                 next[change.role][change.resource] = baseline[change.role]?.[change.resource] ?? false;
-                emit(next, diffValues(value, next, roleIds, resourceIds));
+                emit(next, diffValues(value, next, roleIds, leafIds));
                 setAnnouncement(`${labelOf(change.role, change.resource)} reverted`);
                 setFocusTarget({ kind: 'all' });
               }}>Reset this row</Button>
@@ -374,7 +463,7 @@ export function PermissionMatrix({
               All cells are locked by policy.
             </p>
           )}
-          <table role="grid" aria-label="Role and resource permission matrix" className={cn(permissionMatrixVariants({ density }))}>
+          <table role={hasTree ? 'treegrid' : 'grid'} aria-label="Role and resource permission matrix" className={cn(permissionMatrixVariants({ density }))}>
             <thead>
               <tr role="row">
                 <th role="columnheader" scope="col" className="sticky left-0 top-0 z-20 bg-muted p-2 text-left shadow-[1px_1px_0_0_var(--color-border)]">
@@ -401,24 +490,50 @@ export function PermissionMatrix({
               </tr>
             </thead>
             <tbody>
-              {resources.map((resource) => {
-                const { state, unlocked, lockedCount } = rowState(resource.id);
-                const rowTarget: FocusTarget = { kind: 'row', resource: resource.id };
+              {visibleRows.map((row) => {
+                const resource = row;
+                const { state, unlocked, lockedCount } = row.group ? groupState(row.id) : rowState(row.id);
+                const rowTarget: FocusTarget = { kind: 'row', resource: row.id };
+                const expanded = !collapsed.has(row.id);
                 return (
-                  <tr key={resource.id} role="row">
+                  <tr key={row.id} role="row" aria-level={hasTree ? row.level : undefined} aria-expanded={row.group ? expanded : undefined}>
                     <th role="rowheader" scope="row" className="sticky left-0 z-10 bg-muted p-2 text-left shadow-[1px_0_0_0_var(--color-border)]">
-                      <span className="inline-flex min-h-11 items-center gap-2">
-                        <Checkbox {...itemProps(rowTarget)} checked={state === 'checked' ? true : state === 'mixed' ? 'indeterminate' : false} onCheckedChange={() => toggleRow(resource.id)} aria-disabled={!unlocked} aria-label={headerLabel(`Toggle all ${resource.label} permissions`, state, lockedCount)} />
-                        <span className={cn(permissionHeaderVariants({ headerState: state }))}>{resource.label}</span>
+                      <span className={cn('inline-flex min-h-11 items-center gap-2', row.level === 2 && 'pl-8')}>
+                        {row.group && (
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            aria-expanded={expanded}
+                            aria-label={`${expanded ? 'Collapse' : 'Expand'} ${row.label} module`}
+                            onClick={() => setExpanded(row.id, !expanded)}
+                            className="inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                          >
+                            {expanded ? <ChevronDown aria-hidden="true" className="size-4" /> : <ChevronRight aria-hidden="true" className="size-4" />}
+                          </button>
+                        )}
+                        <Checkbox {...itemProps(rowTarget)} checked={state === 'checked' ? true : state === 'mixed' ? 'indeterminate' : false} onCheckedChange={() => toggleRow(row.id)} aria-disabled={!unlocked} aria-label={headerLabel(`Toggle all ${row.parentLabel ? `${row.parentLabel} · ${row.label}` : row.label} permissions`, state, lockedCount)} />
+                        <span className={cn(permissionHeaderVariants({ headerState: state }))}>{row.label}</span>
                         {state === 'mixed' && <span aria-hidden="true" className="text-xs text-primary">◐</span>}
                         {state === 'mixed' && <span className="sr-only">sebagian</span>}
                       </span>
                     </th>
                     {roles.map((role) => {
+                      if (row.group) {
+                        const cell = groupState(row.id, role.id);
+                        const target: FocusTarget = { kind: 'cell', role: role.id, resource: row.id };
+                        const aggregateLabel = `${role.label} × ${row.label} module, ${cell.state === 'checked' ? 'on' : cell.state === 'mixed' ? 'partially selected' : 'off'}${cell.lockedCount ? `, ${cell.lockedCount} locked` : ''}`;
+                        return (
+                          <td key={role.id} role="gridcell" className="bg-muted/40 p-0 text-center">
+                            <span className={cn(permissionCellVariants({ cell: cell.state === 'checked' ? 'on' : 'off' }), 'p-2')}>
+                              <Checkbox {...itemProps(target)} checked={cell.state === 'checked' ? true : cell.state === 'mixed' ? 'indeterminate' : false} onCheckedChange={() => togglePairs(childrenOf(row.id).map((child) => ({ role: role.id, resource: child.id })))} aria-disabled={!cell.unlocked} aria-label={aggregateLabel} />
+                            </span>
+                          </td>
+                        );
+                      }
                       const checked = isOn(role.id, resource.id);
                       const reason = getLocked(locked, role.id, resource.id);
                       const target: FocusTarget = { kind: 'cell', role: role.id, resource: resource.id };
-                      const label = `${role.label} × ${resource.label}, ${reason ? `locked: ${reason}` : checked ? 'on' : 'off'}`;
+                      const label = `${role.label} × ${resourceLabelOf(resource.id)}, ${reason ? `locked: ${reason}` : checked ? 'on' : 'off'}`;
                        const cellProps = itemProps(target);
                       const checkbox = renderCell
                         ? <button type="button" {...cellProps} onClick={() => toggleCell(role.id, resource.id)} role="checkbox" aria-checked={checked} aria-label={label} aria-disabled={reason !== null}>{renderCell({ role: role.id, resource: resource.id, checked, lockedReason: reason })}</button>
@@ -447,7 +562,7 @@ export function PermissionMatrix({
         </div>
         {dirtyBanner}
         <div className="sr-only" aria-live="polite">{announcement}</div>
-        <p className="sr-only">Navigasi grid: gunakan panah, Home, End, Ctrl+Home, atau Ctrl+End. Space memilih sel; Enter atau Space memilih header.</p>
+        <p className="sr-only">Navigasi grid: gunakan panah, Home, End, Ctrl+Home, atau Ctrl+End. Space memilih sel; Enter atau Space memilih header.{hasTree ? ' Pada header modul, Panah Kanan membuka dan Panah Kiri menutup grup.' : ''}</p>
       </div>
     </TooltipProvider>
   );

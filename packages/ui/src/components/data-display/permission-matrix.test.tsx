@@ -292,3 +292,105 @@ describe('PermissionMatrix', () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
   });
 });
+
+describe('PermissionMatrix resource tree (CR-102)', () => {
+  const treeRoles = [
+    { id: 'admin', label: 'Admin' },
+    { id: 'editor', label: 'Editor' },
+    { id: 'viewer', label: 'Viewer' },
+  ];
+  const treeResources = [
+    { id: 'articles', label: 'Articles' },
+    { id: 'articles-read', label: 'Read', parentId: 'articles' },
+    { id: 'articles-create', label: 'Create', parentId: 'articles' },
+    { id: 'articles-update', label: 'Update', parentId: 'articles' },
+    { id: 'articles-delete', label: 'Delete', parentId: 'articles' },
+    { id: 'users', label: 'Users' },
+    { id: 'users-read', label: 'Read', parentId: 'users' },
+    { id: 'users-delete', label: 'Delete', parentId: 'users' },
+  ];
+  const leaves = treeResources.filter((item) => 'parentId' in item && item.parentId);
+  function makeTreeValue(grants: Record<string, string[]> = {}): PermissionValue {
+    const v: PermissionValue = {};
+    for (const role of treeRoles) {
+      v[role.id] = {};
+      for (const leaf of leaves) v[role.id][leaf.id] = grants[role.id]?.includes(leaf.id) ?? false;
+    }
+    return v;
+  }
+
+  it('renders treegrid rows with levels, expanded state, and tri-state module aggregates', () => {
+    const value = makeTreeValue({ editor: ['articles-read', 'articles-create'] });
+    render(<PermissionMatrix roles={treeRoles} resources={treeResources} value={value} />);
+    expect(screen.getByRole('treegrid')).toBeDefined();
+    const rows = screen.getAllByRole('row');
+    const groupRow = rows.find((row) => row.getAttribute('aria-expanded') === 'true');
+    expect(groupRow?.getAttribute('aria-level')).toBe('1');
+    expect(rows.some((row) => row.getAttribute('aria-level') === '2')).toBe(true);
+    expect(screen.getAllByRole('gridcell')).toHaveLength(8 * 3);
+    const aggregate = screen.getByLabelText(/Editor × Articles module, partially selected/);
+    expect(aggregate.getAttribute('aria-checked')).toBe('mixed');
+    expect(screen.getByLabelText('Editor × Articles · Read, on')).toBeDefined();
+    expect(screen.getByLabelText('Editor × Users · Read, off')).toBeDefined();
+  });
+
+  it('toggles a module cell with leaf-only diffs and never stores the module id', () => {
+    const onValueChange = vi.fn();
+    const value = makeTreeValue({ editor: ['articles-read', 'articles-create'] });
+    render(<PermissionMatrix roles={treeRoles} resources={treeResources} value={value} onValueChange={onValueChange} />);
+    fireEvent.click(screen.getByLabelText(/Editor × Articles module/));
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    const [next, diff] = onValueChange.mock.calls[0] as [PermissionValue, Array<{ resource: string; to: boolean }>];
+    expect(diff).toHaveLength(2);
+    expect(diff.every((item) => item.resource.startsWith('articles-') && item.to)).toBe(true);
+    expect(next.editor.articles).toBeUndefined();
+    expect(next.editor['articles-update']).toBe(true);
+  });
+
+  it('collapses children, keeps bulk toggles reaching hidden leaves, and returns focus to the module row', () => {
+    const onValueChange = vi.fn();
+    render(<PermissionMatrix roles={treeRoles} resources={treeResources} value={makeTreeValue()} onValueChange={onValueChange} />);
+    const childCell = screen.getByLabelText('Editor × Articles · Read, off');
+    act(() => childCell.focus());
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Articles module' }));
+    expect(screen.queryByLabelText('Editor × Articles · Read, off')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText(/Toggle all Articles permissions/));
+
+    fireEvent.click(screen.getByLabelText(/toggle editor column/i));
+    const [, diff] = onValueChange.mock.calls[0] as [PermissionValue, unknown[]];
+    expect(diff).toHaveLength(6);
+  });
+
+  it('opens and closes a module with ArrowRight/ArrowLeft on its row header', () => {
+    render(<PermissionMatrix roles={treeRoles} resources={treeResources} value={makeTreeValue()} />);
+    const header = screen.getByLabelText(/Toggle all Articles permissions/);
+    act(() => header.focus());
+    fireEvent.keyDown(header, { key: 'ArrowLeft' });
+    expect(screen.queryByLabelText('Editor × Articles · Read, off')).toBeNull();
+    fireEvent.keyDown(header, { key: 'ArrowRight' });
+    expect(screen.getByLabelText('Editor × Articles · Read, off')).toBeDefined();
+  });
+
+  it('excludes locked leaves from the module aggregate denominator', () => {
+    const locked = (role: string, resource: string) =>
+      role === 'viewer' && resource === 'articles-delete' ? 'Locked by policy' : null;
+    const value = makeTreeValue({ viewer: ['articles-read', 'articles-create', 'articles-update'] });
+    render(<PermissionMatrix roles={treeRoles} resources={treeResources} value={value} locked={locked} />);
+    expect(screen.getByLabelText(/Viewer × Articles module, on/).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByLabelText(/Viewer × Articles · Delete, locked/)).toBeDefined();
+  });
+
+  it('rejects missing parents and trees deeper than two levels via the error state', () => {
+    const missing = [{ id: 'orphan-read', label: 'Read', parentId: 'ghost' }];
+    const { rerender } = render(<PermissionMatrix roles={treeRoles} resources={missing} value={{}} />);
+    expect(screen.getByRole('alert').textContent).toContain('missing parent');
+
+    const deep = [
+      { id: 'articles', label: 'Articles' },
+      { id: 'articles-read', label: 'Read', parentId: 'articles' },
+      { id: 'articles-read-own', label: 'Own', parentId: 'articles-read' },
+    ];
+    rerender(<PermissionMatrix roles={treeRoles} resources={deep} value={{}} />);
+    expect(screen.getByRole('alert').textContent).toContain('deeper than two levels');
+  });
+});
