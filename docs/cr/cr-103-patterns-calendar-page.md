@@ -1,6 +1,6 @@
 # CR-103 — Patterns: halaman Calendar
 
-**Status:** approved (menunggu review/done user)
+**Status:** done (ditetapkan user 2026-12-12)
 **Sumber:** audit visual Patterns 2026-11-26 (`findings/calendar.md`, verdict `buruk`, 6 major / 2 minor) + verifikasi kode & screenshot 2026-12-12; arah disetujui user 2026-12-12
 **Ref:** `docs/design/visual-language.md`, CR-094 (payung komposisi), CR-095 (payung visual), CR-093 (copy English), `docs/discussions/2026-11-26-patterns-ui-per-page.md`, `apps/showcase/src/app/(docs)/patterns/calendar/page.tsx`
 
@@ -128,6 +128,7 @@ Drop it in                                ← SectionHeading h2, grid
 | 3 | Kontrol view/periode halaman dihapus, bukan dipindah | Toolbar `EventCalendar` sudah lengkap dan teruji (`SegmentedControl`, navigasi, live region periode). Mempertahankan versi halaman berarti dua pengatur untuk satu state (temuan #4). |
 | 4 | `Reset demo` ditambah di strip status | Delete event dari detail adalah aksi destruktif tanpa jalan pulang di demo lama. Reset adalah pola footer demo yang sudah dipakai halaman Patterns lain (CR-100/101) dan membuat strip status punya satu aksi yang sah — bukan trigger demo kedua. |
 | 5 | Pola halaman menyamai pilot RTE (CR-096) & Image Cropper (CR-097): `DemoControl` segmented lokal, footer readout+reset, spesimen khas halaman, `Try to break it`, grid keyboard/aria, `Drop it in` 5 kolom (ditambah saat polesan draf atas permintaan user 2026-12-12) | Konsistensi yang diseragamkan adalah ritme dan kerangka demo/docs, bukan isi: spesimen Calendar khas (`Same events, four jobs`), bukan meniru spesimen mengetik/bingkai crop. `Switch` untuk Loading/Error diganti satu `DemoControl State` karena keduanya saling meniadakan — sama seperti `State` di RTE. |
+| 6 | Review fix 2026-12-12: baris Agenda `EventCalendar` ditambah `w-full` (`packages/ui/src/components/data-display/event-calendar.tsx`) + assertion test komponen | Ditemukan saat review user ("tab agenda jomplang"): tombol baris agenda hanya selebar konten (±218px di panel 1072px) karena `<button>` tidak melebar otomatis mengikuti induk — skeleton agenda-nya justru `w-full`. Satu-satunya pengecualian scope halaman-saja di CR ini, disetujui user saat review; teks <12px & legend pill tetap untuk CR komponen terpisah. |
 
 ## Design System Checks
 
