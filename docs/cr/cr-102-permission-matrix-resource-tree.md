@@ -1,6 +1,6 @@
 # CR-102 — PermissionMatrix: baris tree modul → aksi
 
-**Status:** approved (ditetapkan user 2026-12-12: "kerjain deh tuh crnya")
+**Status:** done (ditetapkan user 2026-12-12)
 **Sumber:** diskusi use case user 2026-12-12 (modul permission yang punya anak aksi)
 **Ref:** `packages/ui/src/components/data-display/permission-matrix.tsx`, `packages/ui/src/components/data-display/permission-matrix-types.ts`, `apps/showcase/src/app/(docs)/patterns/permission-matrix/` (CR-100)
 
