@@ -6,7 +6,7 @@ Design System Foundation v1 — token, komponen inti, showcase, dan workflow kon
 
 ## Posisi Saat Ini
 
-- **Branch kerja: `pattern-polish`** — CR-093 sudah di-merge (`42436a4`); CR-096–099 sudah di-merge. CR-099 (Dashboard, menggabungkan edit pilot CR-094) ditetapkan `done` user 2026-12-12 dan di-merge ke branch ini. `visual-polish` tetap integrasi visual sebelumnya; worktree `arah-*` prunable.
+- **Branch kerja: `cr-100-patterns-permission-matrix-page`** — CR-093 sudah di-merge (`42436a4`); CR-096–099 (Gelombang 1 pilot) sudah `done` dan di-merge ke `pattern-polish`. CR-100 (Permission Matrix, pembuka Gelombang 2) diimplementasikan di branch ini dan menunggu review/`done` user. `visual-polish` tetap integrasi visual sebelumnya; worktree `arah-*` prunable.
 - PRD 001–006, 010 (legacy), 011 `shipped` dan diarsipkan. PRD 012–019 dan spec ringkas RM-02/03/10 `approved`. Seluruh story `done` kecuali 013-01, 013-02, 013-03.
 - CR-017–093 dan CR-096–099 `done` (kecuali CR-081); riwayat merge/push per CR ada di `docs/STATUS-LOG.md` (rekonsiliasi CR sebelum 054: `docs/reviews/cr-before-054-status-reconciliation.md`).
 - CR `approved` yang belum selesai: CR-081 (seri Import Wizard); CR-094 dan CR-095 menjadi payung seri Patterns (eksekusi lewat CR per halaman).
