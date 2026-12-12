@@ -165,6 +165,7 @@ Spec singkat + 1 story untuk komponen tanpa pattern baru; menggantikan PRD penuh
 | CR-101 | Patterns: halaman Product Tour — demo-first satu panel, trigger Start tour tunggal, mock tanpa anotasi, bar simulasi SegmentedControl, docs terbuka + CodeBlock | done | `docs/cr/cr-101-patterns-product-tour-page.md` |
 | CR-102 | PermissionMatrix: baris tree modul → aksi — `parentId` opsional (aditif), agregat tri-state per modul, expand/collapse + treegrid, nilai hanya di daun; demo `Flat \| Module tree` di halaman Patterns Permission Matrix | done | `docs/cr/cr-102-permission-matrix-resource-tree.md` |
 | CR-103 | Patterns: halaman Calendar — demo-first satu unit, DemoControl Mode/State segmented pola pilot, toolbar komponen satu-satunya pengatur view/periode, footer status + Reset demo, docs terbuka berspesimen; review fix baris Agenda `w-full` di `EventCalendar`; teks <12px & legend pill dicatat untuk CR komponen terpisah | done | `docs/cr/cr-103-patterns-calendar-page.md` |
+| CR-104 | Patterns: halaman Org Chart Studio — demo-first satu unit, DemoControl State/Invalid data segmented tanpa Card, Search tetap di bar demo, kontrol Minimap halaman dihapus (toolbar komponen satu-satunya pengatur), footer status + Reset demo, Keyboard tanpa kartu, Drop it in kontrak prop; nama node terpotong/minimap/overflow dicatat untuk CR komponen terpisah | done | `docs/cr/cr-104-patterns-org-chart-studio-page.md` |
 
 ## Catatan
 
