@@ -5,13 +5,14 @@ import {
   Button,
   CodeBlock,
   Input,
+  Kbd,
   PageHeader,
   PermissionMatrix,
   SegmentedControl,
   SegmentedControlItem,
 } from '@ds/ui';
 import type { PermissionRole, PermissionValue } from '@ds/ui';
-import { Plus, Search, Sparkles, X } from 'lucide-react';
+import { Lock, Plus, RotateCcw, Search, ShieldCheck, X } from 'lucide-react';
 import { SectionHeading } from '../../../../components/section-heading';
 import {
   DEMO_RESOURCES,
@@ -39,17 +40,124 @@ const SCENARIOS: { id: Scenario; label: string }[] = [
   { id: 'error', label: 'Error' },
 ];
 
-const STEPS = [
-  'Select the "Editor" column header to grant all unlocked Editor permissions.',
-  'Try toggling "Viewer × Delete" — the change is blocked and the lock reason is announced.',
-  'Switch to "20 roles", filter by role name, or add a custom role, then review and save or discard changes.',
+/** Spesimen header: satu toggle header mengubah banyak sel sekaligus. */
+const TOGGLE_SPECIMENS = [
+  { action: 'Toggle “Editor” header', name: 'Column', highlight: 'column' },
+  { action: 'Toggle “Publish” header', name: 'Row', highlight: 'row' },
+  { action: 'Toggle corner “all”', name: 'Entire matrix', highlight: 'all' },
+  { action: 'Toggle “Viewer × Delete”', name: 'Locked cell', highlight: 'locked' },
+] as const;
+
+type Highlight = (typeof TOGGLE_SPECIMENS)[number]['highlight'];
+
+/** Mini-matriks 3×3 untuk spesimen: kolom/baris/semua tersorot, atau satu sel terkunci. */
+function MiniMatrix({ highlight }: { highlight: Highlight }) {
+  return (
+    <span className="grid grid-cols-3 gap-1.5">
+      {Array.from({ length: 9 }, (_, index) => {
+        const row = Math.floor(index / 3);
+        const col = index % 3;
+        const active =
+          highlight === 'all' ||
+          (highlight === 'column' && col === 1) ||
+          (highlight === 'row' && row === 1);
+        const locked = highlight === 'locked' && index === 8;
+        return (
+          <span
+            key={index}
+            className={`flex h-7 w-7 items-center justify-center rounded-md border ${
+              locked
+                ? 'border-border bg-muted text-muted-foreground'
+                : active
+                  ? 'border-highlight bg-highlight/20'
+                  : 'border-border bg-card'
+            }`}
+          >
+            {locked ? (
+              <Lock aria-hidden="true" className="h-3.5 w-3.5" />
+            ) : (
+              <span
+                className={`h-2 w-2 rounded-full ${active ? 'bg-highlight' : 'bg-muted-foreground/40'}`}
+              />
+            )}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+const BREAK_CASES = [
+  {
+    input: '20 roles',
+    action: 'Switch Scenario to “20 roles”, then filter by a name like “Support”.',
+    outcome: 'Only matching columns render. Edits on hidden roles stay in state and in the unsaved count.',
+  },
+  {
+    input: 'Editor ×2',
+    action: 'Open “Add role” and try to create another role named “Editor”.',
+    outcome: 'Rejected inline before anything is added. Role names are unique, ignoring case.',
+  },
+  {
+    input: 'Viewer × Delete',
+    action: 'Try to toggle the locked cell, in any scenario or density.',
+    outcome: 'Nothing changes. The lock reason is announced and the cell stays disabled.',
+  },
 ];
 
-const KEYBOARD = [
-  'Arrow keys: move between cells and headers.',
-  'Space / Enter: toggle a cell, or toggle a row, column, or the entire matrix from a header.',
-  'Home / End: move to the start or end of a row. Ctrl+Home / Ctrl+End: jump to a grid corner.',
+const SHORTCUTS = [
+  { label: 'Move between cells', keys: ['←', '→', '↑', '↓'] },
+  { label: 'Toggle a cell', keys: ['Space'] },
+  { label: 'Toggle row / column / all', keys: ['Enter'] },
+  { label: 'Start / end of row', keys: ['Home', 'End'] },
+  { label: 'Corner of the grid', keys: ['Ctrl + Home'] },
 ];
+
+const ARIA_NOTES = [
+  { term: 'role="grid"', meaning: 'One named grid; role headers are columnheader and resource headers are rowheader.' },
+  { term: 'Mixed (◐)', meaning: 'A header is partly granted. Its checkbox reports the indeterminate state, not just on or off.' },
+  { term: 'aria-disabled', meaning: 'Locked cells stay focusable but disabled, with the policy reason available instead of silence.' },
+  { term: 'aria-live="polite"', meaning: 'Every toggle, lock rejection, and save result is announced as text, not colour alone.' },
+  { term: 'role="status"', meaning: 'The unsaved-changes banner appears as a status region with View changes, Save, and Discard.' },
+];
+
+const CONTRACT = [
+  { term: 'value / onValueChange', meaning: 'Controlled nested map in, next map plus diff out. Merge it back so filtered-out roles keep their edits.' },
+  { term: 'initialValue', meaning: 'Baseline for the unsaved banner. Move it only after a successful save.' },
+  { term: 'locked', meaning: 'Return a reason string to lock a cell, or null to leave it editable.' },
+  { term: 'density', meaning: '“default” for comparison work, “compact” once roles or resources outgrow the first screen.' },
+];
+
+interface DemoControlProps<T extends string> {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onValueChange: (value: T) => void;
+}
+
+/** Label + segmented single-select; selalu ada satu nilai terpilih. */
+function DemoControl<T extends string>({ label, value, options, onValueChange }: DemoControlProps<T>) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <span className="text-sm font-medium text-muted-foreground">{label}</span>
+      <SegmentedControl
+        type="single"
+        value={value}
+        onValueChange={(next) => {
+          if (next) onValueChange(next as T);
+        }}
+        aria-label={label}
+        className="max-w-full overflow-x-auto"
+      >
+        {options.map((option) => (
+          <SegmentedControlItem key={option.value} value={option.value}>
+            {option.label}
+          </SegmentedControlItem>
+        ))}
+      </SegmentedControl>
+    </div>
+  );
+}
 
 function isInteractiveScenario(scenario: Scenario): boolean {
   return scenario === 'demo' || scenario === 'dirty' || scenario === 'wide';
@@ -85,6 +193,11 @@ export default function PermissionMatrixPage() {
     setAddError('');
     setNotice('');
   };
+
+  const resetDemo = React.useCallback(() => {
+    setDensity('default');
+    selectScenario('demo');
+  }, []);
 
   const interactive = isInteractiveScenario(scenario);
   const normalizedQuery = roleQuery.trim().toLowerCase();
@@ -139,38 +252,34 @@ export default function PermissionMatrixPage() {
     <div className="space-y-10 animate-in fade-in-50 duration-200">
       <PageHeader
         eyebrow="UX Recipe Scenario"
-        eyebrowIcon={Sparkles}
+        eyebrowIcon={ShieldCheck}
         title="Permission Matrix"
         description="Manage permissions across roles and resources. Filter roles, add custom roles, review unsaved changes, and inspect locked policies."
       />
 
-      <section aria-label="Interactive permission matrix" className="space-y-4">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-muted-foreground">State</span>
-            <SegmentedControl
-              type="single"
-              value={scenario}
-              onValueChange={(next) => {
-                if (next) selectScenario(next as Scenario);
-              }}
-              aria-label="Matrix demo state"
-            >
-              {SCENARIOS.map((item) => (
-                <SegmentedControlItem key={item.id} value={item.id}>
-                  {item.label}
-                </SegmentedControlItem>
-              ))}
-            </SegmentedControl>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            &ldquo;Viewer × Delete&rdquo; is locked by policy.
-          </p>
+      <section aria-label="Interactive demo" className="space-y-4">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+          <DemoControl
+            label="Scenario"
+            value={scenario}
+            options={SCENARIOS.map((item) => ({ value: item.id, label: item.label }))}
+            onValueChange={selectScenario}
+          />
+          <DemoControl
+            label="Density"
+            value={density}
+            options={[
+              { value: 'default', label: 'Default' },
+              { value: 'compact', label: 'Compact' },
+            ]}
+            onValueChange={setDensity}
+          />
+          <p className="text-xs text-muted-foreground">“Viewer × Delete” is locked by policy.</p>
         </div>
 
         {interactive && (
           <div className="space-y-3">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-1 flex-wrap items-center gap-2">
                 <div className="relative w-full sm:max-w-xs">
                   <Search
@@ -195,38 +304,24 @@ export default function PermissionMatrixPage() {
                     </button>
                   )}
                 </div>
-                <span className="text-xs text-muted-foreground tabular-nums">
+                <span className="text-xs tabular-nums text-muted-foreground">
                   Showing {visibleRoles.length} of {roles.length} roles
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <SegmentedControl
-                  type="single"
-                  value={density}
-                  onValueChange={(next) => {
-                    if (next === 'default' || next === 'compact') setDensity(next);
-                  }}
-                  aria-label="Matrix density"
-                >
-                  <SegmentedControlItem value="default">Default</SegmentedControlItem>
-                  <SegmentedControlItem value="compact">Compact</SegmentedControlItem>
-                </SegmentedControl>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-expanded={isAddOpen}
-                  onClick={() => {
-                    setIsAddOpen((open) => !open);
-                    setAddError('');
-                  }}
-                >
-                  <Plus aria-hidden="true" className="h-4 w-4" />
-                  Add role
-                </Button>
-              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-expanded={isAddOpen}
+                onClick={() => {
+                  setIsAddOpen((open) => !open);
+                  setAddError('');
+                }}
+              >
+                <Plus aria-hidden="true" className="h-4 w-4" />
+                Add role
+              </Button>
             </div>
 
             {isAddOpen && (
@@ -333,55 +428,111 @@ export default function PermissionMatrixPage() {
           />
         )}
 
-        <p role="status" className="min-h-5 text-sm text-muted-foreground" data-testid="pm-notice">
-          {notice}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p role="status" className="min-h-5 text-sm text-muted-foreground" data-testid="pm-notice">
+            {notice}
+          </p>
+          <Button variant="ghost" size="sm" onClick={resetDemo} className="gap-1.5">
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            Reset demo
+          </Button>
+        </div>
       </section>
 
-      <section id="try-it" className="space-y-4 scroll-mt-20">
-        <SectionHeading id="try-it-heading" title="Try it" />
-        <ol className="max-w-prose list-decimal space-y-2 pl-5 text-sm text-foreground">
-          {STEPS.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-      </section>
-
-      <section id="scaling" className="space-y-4 scroll-mt-20">
+      <section id="try-it" aria-labelledby="try-it-heading" className="space-y-4 scroll-mt-20">
         <SectionHeading
-          id="scaling-heading"
-          title="Scaling to many roles"
-          description="Matrices excel at comparing 3–6 roles side by side."
+          id="try-it-heading"
+          title="One toggle, many cells"
+          description="Headers are controls, not labels. Try each one in the matrix above and watch the unsaved count."
         />
-        <ul className="max-w-prose list-disc space-y-2 pl-5 text-sm text-foreground">
-          <li>
-            Keep the full permission map in state while filtering visible columns so unsaved edits on hidden roles are never lost.
-          </li>
-          <li>
-            Use <code className="rounded bg-muted px-1 py-0.5 text-xs">density=&quot;compact&quot;</code> and role cloning when workspaces grow past 8–10 custom roles.
-          </li>
-          <li>
-            When an organization manages dozens of roles without side-by-side comparison, switch to a role-first master-detail view.
-          </li>
-        </ul>
-      </section>
-
-      <section id="keyboard" className="space-y-4 scroll-mt-20">
-        <SectionHeading id="keyboard-heading" title="Keyboard & screen readers" />
-        <ul className="max-w-prose list-disc space-y-2 pl-5 text-sm text-foreground">
-          {KEYBOARD.map((item) => (
-            <li key={item}>{item}</li>
+        <ul className="grid gap-px overflow-hidden rounded-xl border border-border bg-border grid-cols-2 lg:grid-cols-4">
+          {TOGGLE_SPECIMENS.map((specimen) => (
+            <li key={specimen.name} className="flex flex-col bg-card">
+              <div className="flex flex-col gap-1 border-b border-dashed border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                <code className="font-mono text-sm">{specimen.action}</code>
+                <span className="text-xs text-muted-foreground">{specimen.name}</span>
+              </div>
+              <div aria-hidden="true" className="flex min-h-24 flex-1 items-center justify-center p-4 sm:min-h-28">
+                <MiniMatrix highlight={specimen.highlight} />
+              </div>
+            </li>
           ))}
         </ul>
       </section>
 
-      <section id="implementation" className="space-y-4 scroll-mt-20">
-        <SectionHeading id="implementation-heading" title="Implementation" />
-        <CodeBlock
-          code={PERMISSION_MATRIX_RECIPE}
-          language="tsx"
-          filename="permission-matrix.tsx"
+      <section id="edge-cases" aria-labelledby="edge-cases-heading" className="space-y-4 scroll-mt-20">
+        <SectionHeading id="edge-cases-heading" title="Try to break it" />
+        <ul className="grid gap-6 md:grid-cols-3">
+          {BREAK_CASES.map((item) => (
+            <li key={item.input} className="space-y-2 border-t-2 border-highlight pt-4">
+              <p className="font-mono text-2xl font-bold">{item.input}</p>
+              <p className="text-sm">{item.action}</p>
+              <p className="text-sm text-muted-foreground">{item.outcome}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section id="accessibility" aria-labelledby="accessibility-heading" className="space-y-4 scroll-mt-20">
+        <SectionHeading
+          id="accessibility-heading"
+          title="Keyboard & screen readers"
+          description="Focus a cell in the matrix, then use these keys."
         />
+        <div className="grid gap-6 lg:grid-cols-5">
+          <dl className="self-start rounded-xl border border-border bg-card px-4 lg:col-span-2">
+            {SHORTCUTS.map((shortcut) => (
+              <div
+                key={shortcut.label}
+                className="flex items-center justify-between gap-4 border-b border-border py-3 last:border-b-0"
+              >
+                <dt className="text-sm">{shortcut.label}</dt>
+                <dd className="flex items-center gap-1">
+                  {shortcut.keys.map((key) => (
+                    <Kbd key={key}>{key}</Kbd>
+                  ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <dl className="lg:col-span-3">
+            {ARIA_NOTES.map((note) => (
+              <div
+                key={note.term}
+                className="grid gap-1 border-b border-border py-3 first:pt-0 last:border-b-0 sm:grid-cols-[9rem_1fr] sm:gap-4"
+              >
+                <dt className="font-mono text-sm font-medium">{note.term}</dt>
+                <dd className="text-sm text-muted-foreground">{note.meaning}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <section id="implementation" aria-labelledby="implementation-heading" className="space-y-4 scroll-mt-20">
+        <SectionHeading id="implementation-heading" title="Drop it in" />
+        <div className="grid gap-6 lg:grid-cols-5">
+          <div className="space-y-4 lg:col-span-2">
+            <dl className="space-y-4">
+              {CONTRACT.map((item) => (
+                <div key={item.term} className="space-y-1 border-l-2 border-highlight pl-4">
+                  <dt className="font-mono text-sm font-medium">{item.term}</dt>
+                  <dd className="text-sm text-muted-foreground">{item.meaning}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-xs text-muted-foreground">
+              S-005.41 covers this workspace access scenario. When roles reach the dozens and no longer need
+              side-by-side comparison, switch to a role-first master-detail view instead of widening the grid.
+            </p>
+          </div>
+          <CodeBlock
+            filename="PermissionMatrixDemo.tsx"
+            language="tsx"
+            code={PERMISSION_MATRIX_RECIPE}
+            className="min-w-0 self-start lg:col-span-3"
+          />
+        </div>
       </section>
     </div>
   );

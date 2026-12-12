@@ -25,6 +25,8 @@ describe('PermissionMatrixPage', () => {
     render(<PermissionMatrixPage />);
     expect(screen.getByText('UX Recipe Scenario')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'Permission Matrix' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'One toggle, many cells' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Drop it in' })).toBeTruthy();
     const grid = screen.getByRole('grid', { name: 'Role and resource permission matrix' });
     expect(within(grid).getAllByRole('columnheader')).toHaveLength(1 + 5);
     expect(within(grid).getAllByRole('row')).toHaveLength(1 + 8);
