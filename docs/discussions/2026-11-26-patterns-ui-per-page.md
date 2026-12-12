@@ -71,7 +71,7 @@ Dipakai sebagai daftar periksa, bukan resep seragam.
 
 ## Antrean halaman
 
-Urutan di bawah adalah usulan; user yang menentukan. Nomor CR diambil saat CR dibuat (berikutnya CR-099).
+Urutan di bawah adalah usulan; user yang menentukan. Nomor CR diambil saat CR dibuat (berikutnya CR-100).
 
 ### Gelombang 1 — halaman pilot
 
@@ -80,7 +80,7 @@ Urutan di bawah adalah usulan; user yang menentukan. Nomor CR diambil saat CR di
 | `rich-text-editor` | **CR-096 `done`** | instruksi sebelum demo; tiga kartu setara; 10 tombol kontrol bercampur | `notes-pilot.md`, CR-096 |
 | `image-cropper` | **CR-097 `done`** | demo tunggal + simulator State; 5 judul kartu ganda dihapus; tabel audit token keluar; preload + copy Indonesia → CR komponen | `notes-pilot.md`, CR-097 |
 | `settings` | **CR-098 `done`** | tiga heading untuk satu kelompok isi; dua kartu sama berat; state inti (dirty, invalid, danger) tak punya titik masuk; footer tombol menempel tepi kartu (verifikasi kode) | `notes-pilot.md` |
-| `dashboard` | edit disetujui user, **belum di-commit** | aksi aplikasi sudah dipindah dari PageHeader ke toolbar. Sisa minor: toolbar mengambang kanan, label kartu terpotong, ruang kosong kartu feed | `notes-pilot.md` |
+| `dashboard` | **CR-099 `done`** | toolbar + `SegmentedControl` sejajar `Overview`; data chart/Peak/`ChartA11yTable` dinamis per timeframe; satu border chart; feed berfilter + `EmptyState`; skeleton sinkron + pemulihan fokus; docs di bawah demo | `notes-pilot.md`, CR-099 |
 
 ### Gelombang 2 — sudah punya file temuan, verdict `buruk`
 
@@ -125,6 +125,11 @@ Catatan: `import-wizard` bersinggungan dengan CR-081 (`approved`, belum diekseku
 | `SegmentedControl` terpotong saat lebih lebar dari kontainer | `form/segmented-control.tsx:36` | file-manager, org-chart-studio |
 | Format ukuran file hanya KB/MB dengan satu desimal | `data-display/file-manager.tsx:147–150` | file-manager |
 | Toolbar editor membungkus tiga baris di mobile | `form/rich-text-editor.tsx` (toolbar) | rich-text-editor |
+| `StatCard` ikon `bg-primary/10 text-primary` dekoratif; `trend` mengikat arah panah dengan polaritas baik/buruk | `data-display/stat-card.tsx:64,79–89` | dashboard |
+| `SectionNumber` memakai `text-[11px]`/`text-[10px]` dan `text-highlight` kecil di atas tint | `marketing/section-number.tsx:19–22` | dashboard |
+| `SegmentedControlItem` belum punya `pointer-coarse:min-w-11` untuk label pendek (`7D`, `1Y`, `All`) | `form/segmented-control.tsx` | dashboard |
+| `EmptyState` merender `<h3>` tetap, ikon `bg-primary/10`, tombol `size="sm"` tanpa `pointer-coarse:min-h-11` | `feedback/empty-state.tsx` | dashboard |
+| `ChartContainer` border bawaan (kotak ganda dalam `Card`) & opsi `aria-hidden` saat berpasangan dengan `ChartA11yTable` | `data-display/chart.tsx:54` | dashboard |
 
 ### Copy Indonesia yang tersisa di `@ds/ui`
 
