@@ -162,6 +162,7 @@ Spec singkat + 1 story untuk komponen tanpa pattern baru; menggantikan PRD penuh
 | CR-098 | Patterns: halaman Settings — satu bingkai dengan sidebar kedua (Account/Workspace), dirty-state di baris + save bar, pencarian, drill-in mobile, perbaikan a11y | done | `docs/cr/cr-098-patterns-settings-page.md` |
 | CR-099 | Patterns: halaman Dashboard — bar Overview + SegmentedControl, data chart/Peak/ChartA11yTable dinamis per timeframe, satu border kartu, feed berfilter + EmptyState, skeleton sinkron, docs di bawah demo | done | `docs/cr/cr-099-patterns-dashboard-page.md` |
 | CR-100 | Patterns: halaman Permission Matrix — demo-first 1 border, bar simulasi SegmentedControl, toolbar Search roles + Add/clone custom role + Density compact, 20 role realistis, docs terbuka + CodeBlock English | approved | `docs/cr/cr-100-patterns-permission-matrix-page.md` |
+| CR-101 | Patterns: halaman Product Tour — demo-first satu panel, trigger Start tour tunggal, mock tanpa anotasi, bar simulasi SegmentedControl, docs terbuka + CodeBlock | approved | `docs/cr/cr-101-patterns-product-tour-page.md` |
 
 ## Catatan
 
