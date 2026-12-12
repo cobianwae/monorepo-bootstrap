@@ -1,6 +1,6 @@
 # CR-100 — Patterns: halaman Permission Matrix
 
-**Status:** approved (menunggu review/done user)
+**Status:** done (ditetapkan user 2026-12-12 — instruksi push, merge ke `pattern-polish`, lalu lanjut CR-102)
 **Sumber:** audit visual Patterns 2026-11-26 (`findings/permission-matrix.md`) + verifikasi kode 2026-12-12 + diskusi pola role dinamis/banyak
 **Ref:** `docs/design/visual-language.md`, CR-094 (payung komposisi), CR-095 (payung visual), CR-093 (copy English), `docs/discussions/2026-11-26-patterns-ui-per-page.md`, `apps/showcase/src/app/(docs)/patterns/permission-matrix/page.tsx`
 
