@@ -1,6 +1,6 @@
 # CR-099 — Patterns: halaman Dashboard
 
-**Status:** approved (ditetapkan user 2026-12-12)
+**Status:** done (ditetapkan user 2026-12-12)
 **Sumber:** audit visual Patterns 2026-11-26 (screenshot 37 route) + `notes-pilot.md` + verifikasi kode 2026-12-12 + pilot CR-094
 **Ref:** `docs/design/visual-language.md`, CR-094 (payung komposisi), CR-095 (payung visual), CR-093 (copy English), `docs/discussions/2026-11-26-patterns-ui-per-page.md`, `apps/showcase/src/app/(docs)/patterns/dashboard/page.tsx` (S-005.07)
 

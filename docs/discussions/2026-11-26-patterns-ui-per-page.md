@@ -80,7 +80,7 @@ Urutan di bawah adalah usulan; user yang menentukan. Nomor CR diambil saat CR di
 | `rich-text-editor` | **CR-096 `done`** | instruksi sebelum demo; tiga kartu setara; 10 tombol kontrol bercampur | `notes-pilot.md`, CR-096 |
 | `image-cropper` | **CR-097 `done`** | demo tunggal + simulator State; 5 judul kartu ganda dihapus; tabel audit token keluar; preload + copy Indonesia → CR komponen | `notes-pilot.md`, CR-097 |
 | `settings` | **CR-098 `done`** | tiga heading untuk satu kelompok isi; dua kartu sama berat; state inti (dirty, invalid, danger) tak punya titik masuk; footer tombol menempel tepi kartu (verifikasi kode) | `notes-pilot.md` |
-| `dashboard` | **CR-099 `approved`** (diimplementasikan, menunggu review) | toolbar + `SegmentedControl` sejajar `Overview`; data chart/Peak/`ChartA11yTable` dinamis per timeframe; satu border chart; feed berfilter + `EmptyState`; skeleton sinkron + pemulihan fokus; docs di bawah demo | `notes-pilot.md`, CR-099 |
+| `dashboard` | **CR-099 `done`** | toolbar + `SegmentedControl` sejajar `Overview`; data chart/Peak/`ChartA11yTable` dinamis per timeframe; satu border chart; feed berfilter + `EmptyState`; skeleton sinkron + pemulihan fokus; docs di bawah demo | `notes-pilot.md`, CR-099 |
 
 ### Gelombang 2 — sudah punya file temuan, verdict `buruk`
 
