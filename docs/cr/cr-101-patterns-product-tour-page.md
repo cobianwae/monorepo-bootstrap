@@ -1,6 +1,6 @@
 # CR-101 — Patterns: halaman Product Tour
 
-**Status:** approved (menunggu review/done user)
+**Status:** done (ditetapkan user 2026-12-12)
 **Sumber:** audit visual Patterns 2026-11-26 (`findings/product-tour.md`, verdict `buruk`, 5 major / 2 minor) + verifikasi kode & screenshot 2026-12-12
 **Ref:** `docs/design/visual-language.md`, CR-094 (payung komposisi), CR-095 (payung visual), CR-093 (copy English), `docs/discussions/2026-11-26-patterns-ui-per-page.md`, `apps/showcase/src/app/(docs)/patterns/product-tour/page.tsx`
 
