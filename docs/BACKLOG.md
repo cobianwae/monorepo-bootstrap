@@ -160,6 +160,7 @@ Spec singkat + 1 story untuk komponen tanpa pattern baru; menggantikan PRD penuh
 | CR-096 | Patterns: halaman Rich Text Editor — demo-first, kontrol simulasi lewat SegmentedControl, section di bawah demo berbentuk spesimen/edge case/shortcut/kontrak prop | done | `docs/cr/cr-096-patterns-rich-text-editor-page.md` |
 | CR-097 | Patterns: halaman Image Cropper — satu demo + simulator State; section di bawah demo berbentuk spesimen bingkai/edge case/shortcut/kontrak prop | done | `docs/cr/cr-097-patterns-image-cropper-page.md` |
 | CR-098 | Patterns: halaman Settings — satu bingkai dengan sidebar kedua (Account/Workspace), dirty-state di baris + save bar, pencarian, drill-in mobile, perbaikan a11y | done | `docs/cr/cr-098-patterns-settings-page.md` |
+| CR-099 | Patterns: halaman Dashboard — bar Overview + SegmentedControl, data chart/Peak/ChartA11yTable dinamis per timeframe, satu border kartu, feed berfilter + EmptyState, skeleton sinkron, docs di bawah demo | approved | `docs/cr/cr-099-patterns-dashboard-page.md` |
 
 ## Catatan
 
