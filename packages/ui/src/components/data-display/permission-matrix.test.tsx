@@ -280,6 +280,10 @@ describe('PermissionMatrix', () => {
     expect(screen.getAllByRole('gridcell')).toHaveLength(160);
     expect(screen.getAllByRole('columnheader').every((header) => header.classList.contains('sticky') && header.classList.contains('top-0'))).toBe(true);
     expect(screen.getAllByRole('rowheader').every((header) => header.classList.contains('sticky') && header.classList.contains('left-0'))).toBe(true);
+    // Frozen panes must be opaque: a translucent sticky background lets
+    // scrolled cells show through and overlap in both scroll directions.
+    const stickyHeaders = [...screen.getAllByRole('columnheader'), ...screen.getAllByRole('rowheader')];
+    expect(stickyHeaders.every((header) => header.classList.contains('bg-muted') && !header.classList.contains('bg-muted/40'))).toBe(true);
     expect(container.querySelector('.overflow-auto')).not.toBeNull();
     const last = screen.getByLabelText('Role 19 × Laporan, off');
     const scrollIntoView = vi.spyOn(last, 'scrollIntoView');

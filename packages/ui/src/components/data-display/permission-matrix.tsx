@@ -377,7 +377,7 @@ export function PermissionMatrix({
           <table role="grid" aria-label="Role and resource permission matrix" className={cn(permissionMatrixVariants({ density }))}>
             <thead>
               <tr role="row">
-                <th role="columnheader" scope="col" className="sticky left-0 top-0 z-20 bg-muted/40 p-2 text-left">
+                <th role="columnheader" scope="col" className="sticky left-0 top-0 z-20 bg-muted p-2 text-left shadow-[1px_1px_0_0_var(--color-border)]">
                   <span className="inline-flex min-h-11 items-center gap-2">
                     <Checkbox {...itemProps({ kind: 'all' })} checked={allState === 'checked' ? true : allState === 'mixed' ? 'indeterminate' : false} onCheckedChange={toggleAll} aria-disabled={!unlockedPairs.length} aria-label={headerLabel('Select all permissions', allState, allPairs.length - unlockedPairs.length)} />
                     <span className="text-xs font-medium text-muted-foreground">all</span>
@@ -388,7 +388,7 @@ export function PermissionMatrix({
                   const { state, unlocked, lockedCount } = columnState(role.id);
                   const target: FocusTarget = { kind: 'column', role: role.id };
                   return (
-                    <th key={role.id} role="columnheader" scope="col" className="sticky top-0 z-10 bg-muted/40 p-2 text-center">
+                    <th key={role.id} role="columnheader" scope="col" className="sticky top-0 z-10 bg-muted p-2 text-center shadow-[0_1px_0_0_var(--color-border)]">
                       <span className="inline-flex min-h-11 items-center justify-center gap-2">
                         <Checkbox {...itemProps(target)} checked={state === 'checked' ? true : state === 'mixed' ? 'indeterminate' : false} onCheckedChange={() => toggleColumn(role.id)} aria-disabled={!unlocked} aria-label={headerLabel(`Toggle ${role.label} column`, state, lockedCount)} />
                         <span className={cn(permissionHeaderVariants({ headerState: state }))}>{role.label}</span>
@@ -406,7 +406,7 @@ export function PermissionMatrix({
                 const rowTarget: FocusTarget = { kind: 'row', resource: resource.id };
                 return (
                   <tr key={resource.id} role="row">
-                    <th role="rowheader" scope="row" className="sticky left-0 z-10 bg-muted/40 p-2 text-left">
+                    <th role="rowheader" scope="row" className="sticky left-0 z-10 bg-muted p-2 text-left shadow-[1px_0_0_0_var(--color-border)]">
                       <span className="inline-flex min-h-11 items-center gap-2">
                         <Checkbox {...itemProps(rowTarget)} checked={state === 'checked' ? true : state === 'mixed' ? 'indeterminate' : false} onCheckedChange={() => toggleRow(resource.id)} aria-disabled={!unlocked} aria-label={headerLabel(`Toggle all ${resource.label} permissions`, state, lockedCount)} />
                         <span className={cn(permissionHeaderVariants({ headerState: state }))}>{resource.label}</span>

@@ -21,16 +21,19 @@ Lokasi: `apps/showcase/src/app/(docs)/patterns/permission-matrix/page.tsx` dan `
 | 5 | minor | `page.tsx:175–190` | **D6.2/D3.1 Chip state tak seragam.** Enam tombol state memakai `Button variant="outline"` dengan panjang label timpang (`Empty` vs `5×8 dataset (locked cells)`). | Gunakan `SegmentedControl` `@ds/ui` dengan label ringkas dan seragam (`Default`, `Unsaved`, `20 roles`, `Empty`, `Invalid`, `Loading`, `Error`). |
 | 6 | major | `page.tsx:199–209`, `_lib/recipe.ts:2–15` | **D3.4/D6.1 Kode mentah & copy Indonesia.** `<pre>` mentah dengan tombol `Copy recipe` menggantung di bawah; `_lib/recipe.ts` masih berisi komentar Indonesia (`sekali per aksi`), `'hapus'`, dan `'Dikunci kebijakan'`. | Tulis ulang resep dalam Bahasa Inggris yang selaras dengan demo dan tampilkan memakai `CodeBlock` `@ds/ui` (tombol copy di header). |
 | 7 | minor | `page.tsx:121–149`, `_lib/demo-data.ts:24–27` | **D1.4/D6.6 Mobile sempit & use case abstrak.** Dataset 20 kolom hanya bernama `Role 01..Role 20`; tidak ada cara menyaring kolom atau menambah role dinamis seperti skenario akses workspace nyata. | Ganti `WIDE_ROLES` dengan 20 nama role workspace realistis; sediakan toolbar produk (**Search roles**, **`+ Add role`** dengan opsi clone, dan toggle **Compact** `density`) di atas matriks. |
+| 8 | major | `packages/ui/src/components/data-display/permission-matrix.tsx:380,391,409` | **Frozen pane transparan (temuan review user 2026-12-12).** Sel sticky pojok/header kolom/header baris memakai `bg-muted/40`, sehingga sel yang bergeser di bawahnya tembus dan bertumpuk saat scroll vertikal maupun horizontal. `backdrop-blur` bukan perbaikan: konten di bawah tetap terlihat (buram) dan mahal saat scroll. | Ganti ke permukaan solid `bg-muted` pada ketiga sel sticky dan tambahkan garis tepi `shadow-[…_var(--color-border)]` sebagai pemisah frozen pane; kunci dengan regression test yang melarang `bg-muted/40` pada sticky header. |
 
 ## Perubahan yang Diusulkan
 
-Hanya di `apps/showcase/src/app/(docs)/patterns/permission-matrix/`. Tidak ada perubahan `packages/ui`, API publik, token, atau dependency.
+Di `apps/showcase/src/app/(docs)/patterns/permission-matrix/`, ditambah satu pengecualian yang disetujui user saat review (temuan #8): perbaikan background sticky di `packages/ui/src/components/data-display/permission-matrix.tsx` — hanya class permukaan sticky, tanpa perubahan API publik, token, atau dependency.
 
 File:
 - `apps/showcase/src/app/(docs)/patterns/permission-matrix/_lib/demo-data.ts` (perbarui `WIDE_ROLES` ke 20 role workspace realistis; helper untuk membuat/clone role baru)
 - `apps/showcase/src/app/(docs)/patterns/permission-matrix/_lib/recipe.ts` (resep English, selaras dengan pola controlled + filter role)
 - `apps/showcase/src/app/(docs)/patterns/permission-matrix/page.tsx` (dirombak sesuai struktur di bawah)
 - `apps/showcase/src/app/(docs)/patterns/permission-matrix/page.test.tsx` (perbarui & tambah test untuk search role, add/clone role, density compact, dan state simulasi)
+- `packages/ui/src/components/data-display/permission-matrix.tsx` (sticky pojok/kolom/baris: `bg-muted/40` → `bg-muted` solid + garis tepi frozen pane)
+- `packages/ui/src/components/data-display/permission-matrix.test.tsx` (regression test: sticky header wajib opaque)
 
 ### Struktur tujuan
 
@@ -82,6 +85,7 @@ Implementation                                ← SectionHeading h2 + CodeBlock 
 - [x] Rombak `apps/showcase/src/app/(docs)/patterns/permission-matrix/page.tsx` (eyebrow `UX Recipe Scenario`, demo-first, 1 border, bar simulasi `SegmentedControl`, toolbar Search + Add role + Density, docs terbuka dengan `SectionHeading` & `CodeBlock`).
 - [x] Perbarui `apps/showcase/src/app/(docs)/patterns/permission-matrix/page.test.tsx` (cakup render grid, toggle kolom, locked cell, dirty/empty, search roles, add/clone role, dan density).
 - [x] Verifikasi: `pnpm typecheck`, `pnpm lint`, `NODE_OPTIONS=--no-experimental-webstorage pnpm -C apps/showcase exec vitest run src/app/(docs)/patterns/permission-matrix/page.test.tsx`, `pnpm -C apps/showcase exec vitest run src/test/visual-language-guard.test.ts`.
+- [x] Review fix temuan #8: sticky header `PermissionMatrix` dibuat opaque (`bg-muted` + garis tepi token) dan dikunci regression test di `permission-matrix.test.tsx`; verifikasi ulang test komponen 15/15, test halaman 7/7, guard 5/5, typecheck & lint hijau.
 
 ## Keputusan
 
@@ -90,6 +94,7 @@ Implementation                                ← SectionHeading h2 + CodeBlock 
 | 1 | Hapus tombol `Theme: light` lokal | Duplikat dengan switcher tema global di header showcase dan menciptakan lapisan border ekstra (`pm-theme-scope`). |
 | 2 | Tambah Search roles, `+ Add role` (dengan clone), dan Density di halaman | Menjawab kebutuhan praktis role banyak/dinamis di skenario *Workspace Access Control* tanpa mengubah kontrak `@ds/ui`. |
 | 3 | Pisahkan bar simulasi state dan toolbar produk | State simulasi (`Empty`, `Loading`, `Error`, dll.) adalah alat showcase, sedangkan Search/`+ Add role`/Density adalah bagian dari pola produk. |
+| 4 | Frozen pane memakai background solid `bg-muted`, bukan `bg-muted/40` atau `backdrop-blur` (disetujui user saat review) | Transparansi/blur membuat sel yang bergeser tetap terlihat bertumpuk; frozen pane harus opaque agar scroll dua arah terbaca bersih. Perbaikan di komponen `@ds/ui`, bukan tambalan di halaman, agar semua konsumen mendapat perilaku yang sama. |
 
 ## Design System Checks
 
