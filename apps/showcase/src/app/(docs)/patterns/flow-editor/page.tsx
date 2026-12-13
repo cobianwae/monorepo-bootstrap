@@ -5,13 +5,10 @@
 // `<Toaster>` tidak ditampilkan di sini: host tunggal sudah ada di root layout (AC-05).
 
 import * as React from 'react';
+import { RotateCcw, Workflow } from 'lucide-react';
 import {
   Button,
-  Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   FlowEditor,
   PageHeader,
   Separator,
@@ -23,9 +20,6 @@ import {
   SheetTrigger,
   Input,
   Label,
-  Switch,
-  useTheme,
-  PaletteSwitcher,
   toast,
   SegmentedControl,
   SegmentedControlItem,
@@ -35,6 +29,7 @@ import {
   type FlowPaletteItem,
   type FlowStatus,
 } from '@ds/ui';
+import { FlowDocs } from './_components/flow-docs';
 
 type NodeChangeParam = NonNullable<FlowEditorProps['onNodesChange']> extends (changes: infer C) => void ? C : never;
 type EdgeChangeParam = NonNullable<FlowEditorProps['onEdgesChange']> extends (changes: infer C) => void ? C : never;
@@ -60,19 +55,72 @@ const initialEdges: FlowEdge[] = [
   { id: 'e4', source: 'n4', target: 'n5', label: 'done', animated: false },
 ];
 
+type DemoState = 'data' | 'loading' | 'empty' | 'error';
+
+const STATE_OPTIONS: Array<{ id: DemoState; label: string }> = [
+  { id: 'data', label: 'Populated' },
+  { id: 'loading', label: 'Loading' },
+  { id: 'empty', label: 'Empty' },
+  { id: 'error', label: 'Error' },
+];
+
+const STATE_HINTS: Record<Exclude<DemoState, 'data'>, string> = {
+  loading: 'Loading — skeleton while the flow is fetched.',
+  empty: 'Empty — the canvas offers a first-node action.',
+  error: 'Error — the canvas shows an alert with a retry action.',
+};
+
+/** Label + segmented single-select; selalu ada satu nilai terpilih (pola pilot RTE/CR-103). */
+function DemoControl<T extends string>({
+  label,
+  value,
+  options,
+  onValueChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { id: T; label: string }[];
+  onValueChange: (value: T) => void;
+}) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <span className="text-sm font-medium text-muted-foreground">{label}</span>
+      <div className="max-w-full overflow-x-auto">
+        <SegmentedControl
+          type="single"
+          value={value}
+          onValueChange={(next) => {
+            if (next) onValueChange(next as T);
+          }}
+          aria-label={label}
+        >
+          {options.map((option) => (
+            <SegmentedControlItem key={option.id} value={option.id}>
+              {option.label}
+            </SegmentedControlItem>
+          ))}
+        </SegmentedControl>
+      </div>
+    </div>
+  );
+}
+
 export default function FlowEditorPage() {
-  const { resolvedTheme } = useTheme();
   const [nodes, setNodes] = React.useState<FlowNode[]>(initialNodes);
   const [edges, setEdges] = React.useState<FlowEdge[]>(initialEdges);
   const [selected, setSelected] = React.useState<{ nodes: FlowNode[]; edges: FlowEdge[] } | null>(null);
-  const [demo, setDemo] = React.useState<'data' | 'loading' | 'empty' | 'error'>('data');
-  const [snapToGrid, setSnapToGrid] = React.useState(false);
-  const [minimapEnabled, setMinimapEnabled] = React.useState(true);
+  const [demo, setDemo] = React.useState<DemoState>('data');
   const gridSize = 16;
   const [draftTitle, setDraftTitle] = React.useState('');
   const [titleError, setTitleError] = React.useState(false);
   // Id node hasil tambah (palet/drag/[+]); seleksi programatik dari id ini tidak membuka sheet (CR-019 #2).
   const pendingAddIdRef = React.useRef<string | null>(null);
+  // Inspector dibuka setelah klik selesai, bukan saat pointerdown — sheet modal saat drag
+  // menyebabkan overlay berkedip dan menghentikan drag (CR-107).
+  const [inspectorOpen, setInspectorOpen] = React.useState(false);
+  const pendingOpenRef = React.useRef(false);
+  const pointerRef = React.useRef<{ x: number; y: number; dragged: boolean } | null>(null);
+  const addCountRef = React.useRef(0);
 
   // Deteksi layar kecil secara inline (pola existing di monorepo; matchMedia di-mock di test).
   const [isMobile, setIsMobile] = React.useState(false);
@@ -101,6 +149,7 @@ export default function FlowEditorPage() {
     setSelected(null);
     setDraftTitle('');
     setTitleError(false);
+    setInspectorOpen(false);
     void toast({ title: 'Deleted', description: `${selection.nodes.length} nodes, ${selection.edges.length} edges deleted — Undo`, duration: 4000 });
   }, []);
 
@@ -123,6 +172,7 @@ export default function FlowEditorPage() {
     setSelected(null);
     setDraftTitle('');
     setTitleError(false);
+    setInspectorOpen(false);
   }, []);
 
   const handleNodesChange = React.useCallback((changes: NodeChangeParam) => {
@@ -173,24 +223,57 @@ export default function FlowEditorPage() {
       setSelected(null);
       setDraftTitle('');
       setTitleError(false);
+      setInspectorOpen(false);
       return;
     }
     setSelected(selection);
     if (selection.nodes.length === 1) setDraftTitle(selection.nodes[0].data.label);
     else setDraftTitle('');
     setTitleError(false);
+    // React Flow memilih node saat pointerdown. Bila pointer sedang aktif, tunda pembukaan
+    // inspector sampai pointerup yang tidak bergeser (klik); drag tidak membuka sheet.
+    if (pointerRef.current) pendingOpenRef.current = true;
+    else setInspectorOpen(true);
+  }, []);
+
+  // Klik = pointerdown → pointerup tanpa pergeseran. Pergeseran >6px dianggap drag.
+  const handlePointerDownCapture = React.useCallback((event: React.PointerEvent) => {
+    if (event.button !== 0) return;
+    pointerRef.current = { x: event.clientX, y: event.clientY, dragged: false };
+  }, []);
+
+  const handlePointerMoveCapture = React.useCallback((event: React.PointerEvent) => {
+    const pointer = pointerRef.current;
+    if (!pointer || pointer.dragged) return;
+    if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 6) pointer.dragged = true;
+  }, []);
+
+  const handlePointerUpCapture = React.useCallback(() => {
+    const pointer = pointerRef.current;
+    pointerRef.current = null;
+    if (pointer && !pointer.dragged && pendingOpenRef.current) setInspectorOpen(true);
+    pendingOpenRef.current = false;
+  }, []);
+
+  const handlePointerCancelCapture = React.useCallback(() => {
+    pointerRef.current = null;
+    pendingOpenRef.current = false;
   }, []);
 
   // Tambah node dikendalikan halaman (controlled); id disimpan agar seleksi awalnya tidak membuka sheet.
+  // Node lama di-deselect agar drag node baru tidak menggeser node sebelumnya (CR-107), dan posisi
+  // diberi offset bertingkat supaya penambahan berulang tidak bertumpuk di titik yang sama.
   const handleAddFromPalette = React.useCallback((item: FlowPaletteItem, position: { x: number; y: number }) => {
     const id = `node-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const offset = (addCountRef.current % 6) * 24;
+    addCountRef.current += 1;
     pendingAddIdRef.current = id;
     setNodes((prev) => [
-      ...prev,
+      ...prev.map((node) => (node.selected ? { ...node, selected: false } : node)),
       {
         id,
         type: item.type,
-        position,
+        position: { x: position.x + offset, y: position.y + offset },
         data: { label: item.title, description: item.description, kind: item.type },
         selected: true,
       },
@@ -218,6 +301,7 @@ export default function FlowEditorPage() {
     setSelected(null);
     setDraftTitle('');
     setTitleError(false);
+    setInspectorOpen(false);
     void toast({ title: 'Duplicated', description: `${copy.data.label} added to the canvas.`, duration: 4000 });
   }, []);
 
@@ -241,11 +325,11 @@ export default function FlowEditorPage() {
     setNodes(initialNodes);
     setEdges(initialEdges);
     setDemo('data');
-    setSnapToGrid(false);
-    setMinimapEnabled(true);
     setSelected(null);
     setDraftTitle('');
     setTitleError(false);
+    setInspectorOpen(false);
+    addCountRef.current = 0;
   }, []);
 
   const handleInvalidEdgeDemo = React.useCallback(() => {
@@ -262,112 +346,89 @@ export default function FlowEditorPage() {
   const isError = demo === 'error';
   const isLoading = demo === 'loading';
 
+  const footerStatus = React.useMemo(() => {
+    if (demo !== 'data') return STATE_HINTS[demo];
+    const nodesLabel = `${nodes.length} node${nodes.length === 1 ? '' : 's'}`;
+    const edgesLabel = `${edges.length} edge${edges.length === 1 ? '' : 's'}`;
+    const selection = selectedCount > 0 ? ` · ${selectedCount} selected` : '';
+    return `${nodesLabel} · ${edgesLabel}${selection}`;
+  }, [demo, nodes.length, edges.length, selectedCount]);
+
+  const handleAddFirstNode = React.useCallback(() => {
+    handleAddFromPalette(paletteItems[0], { x: 240, y: 160 });
+    setDemo('data');
+  }, [handleAddFromPalette]);
+
   return (
-    <div className="space-y-6">
-      <PageHeader title="Flow Editor" description="Token-based node canvas with pan/zoom, ≥44px handles, and a state matrix." />
+    <div className="animate-in fade-in-50 space-y-10 duration-200">
+      <PageHeader
+        eyebrow="UX Recipe Scenario"
+        eyebrowIcon={Workflow}
+        title="Flow Editor"
+        description="Build and edit a flow on a canvas: add nodes, connect them, rename in the inspector, then undo. Your page owns the data; the component never fetches or saves on its own."
+      />
 
-      {/* Kontrol demo + tema + minimap (AC-02/AC-05 panel demo). */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <PaletteSwitcher />
-          <Switch
-            checked={minimapEnabled}
-            onCheckedChange={setMinimapEnabled}
-            aria-label={minimapEnabled ? 'Hide minimap' : 'Show minimap'}
-            data-testid="flow-minimap-switch"
-          />
-          <span className="text-xs text-muted-foreground">{resolvedTheme === 'dark' ? 'Dark' : 'Light'}</span>
+      <section
+        aria-label="Interactive demo"
+        className="space-y-4"
+        onPointerDownCapture={handlePointerDownCapture}
+        onPointerMoveCapture={handlePointerMoveCapture}
+        onPointerUpCapture={handlePointerUpCapture}
+        onPointerCancelCapture={handlePointerCancelCapture}
+      >
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+          <DemoControl label="State" value={demo} options={STATE_OPTIONS} onValueChange={setDemo} />
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant={demo === 'data' ? 'default' : 'outline'} size="sm" onClick={() => setDemo('data')}>
-            Load example
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setDemo('loading')}>
-            Simulate loading
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setDemo('empty')}>Empty</Button>
-          <Button variant="outline" size="sm" onClick={() => setDemo('error')}>Force error</Button>
-          <Button variant="destructive" size="sm" onClick={handleInvalidEdgeDemo}>
-            Invalid edge
-          </Button>
-          <Button onClick={handleResetDemo}>Reset demo</Button>
+
+        <FlowEditor
+          nodes={demoNodes}
+          edges={demoEdges}
+          onNodesChange={handleNodesChange}
+          onEdgesChange={handleEdgesChange}
+          onConnect={handleConnect}
+          onSelectionChange={handleSelectionChange}
+          onDelete={handleDelete}
+          onAddFromPalette={handleAddFromPalette}
+          paletteItems={paletteItems}
+          loading={isLoading}
+          error={isError ? 'Could not load the flow from the server.' : null}
+          onRetry={() => {
+            setDemo('data');
+            void toast({ title: 'Retried', description: 'Flow reloaded.' });
+          }}
+          emptyActionLabel="Add a node"
+          onEmptyAction={handleAddFirstNode}
+          gridSize={gridSize}
+          ariaLabel="Flow editor demo"
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p role="status" className="text-sm text-muted-foreground">
+            {footerStatus}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={handleInvalidEdgeDemo} data-testid="flow-reject-connection">
+              Try a rejected connection
+            </Button>
+            <Button variant="ghost" size="sm" onClick={handleResetDemo} className="gap-1.5">
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Reset demo
+            </Button>
+          </div>
         </div>
-      </div>
+      </section>
 
-      {/* Panduan 6 langkah (AC-02, Bahasa Indonesia). */}
-      <Card className="border border-info/30 bg-info/5">
-        <CardHeader>
-          <CardTitle className="text-sm">How to use the demo</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ol className="list-decimal pl-5 space-y-1 text-sm text-foreground/90">
-            <li>Start from the <strong>Start</strong> node already on the canvas.</li>
-            <li>Add a node from the palette on the canvas (drag a node type or click [+] on an item).</li>
-            <li>Connect a source handle to a target handle to build the flow.</li>
-            <li>Enable <strong>snap to grid</strong> from the canvas toolbar for tidy placement.</li>
-            <li>Open the <strong>minimap</strong> to navigate a large canvas, then drag the viewport.</li>
-            <li>Select a node to rename it through the Inspector (right sheet; bottom sheet on small screens).</li>
-          </ol>
-        </CardContent>
-      </Card>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-9">
-          <Card>
-            <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-2">
-              <div>
-                <CardTitle className="text-sm">Flow canvas</CardTitle>
-                <CardDescription className="text-xs">
-                  {demo === 'data' ? `${nodes.length} node · ${edges.length} edge` : demo} state
-                </CardDescription>
-              </div>
-              <div className="flex items-center gap-2">
-                <Separator orientation="vertical" className="h-4" />
-                <Button
-                  variant={snapToGrid ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setSnapToGrid((prev) => !prev)}
-                  aria-pressed={snapToGrid}
-                  data-testid="flow-snap-toggle"
-                >
-                  Snap grid {snapToGrid ? 'on' : 'off'}
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              <FlowEditor
-                nodes={demoNodes}
-                edges={demoEdges}
-                onNodesChange={handleNodesChange}
-                onEdgesChange={handleEdgesChange}
-                onConnect={handleConnect}
-                onSelectionChange={handleSelectionChange}
-                onDelete={handleDelete}
-                onAddFromPalette={handleAddFromPalette}
-                paletteItems={paletteItems}
-                loading={isLoading}
-                error={isError ? 'Could not load the flow from the server.' : null}
-                onRetry={() => {
-                  setDemo('data');
-                  void toast({ title: 'Retried', description: 'Flow reloaded.' });
-                }}
-                minimap={minimapEnabled}
-                snapToGrid={snapToGrid}
-                gridSize={gridSize}
-                ariaLabel="Demo flow editor"
-              />
-            </CardContent>
-            {/* Satu sumber visual: panel inspector ada di sheet; di kartu hanya live region hitungan (CR-019 #5). */}
-            <div role="status" aria-live="polite" className="sr-only" data-testid="flow-selection-count">
-              {selectedCount > 0 ? `${selectedCount} selected` : ''}
-            </div>
-          </Card>
-        </section>
-      </div>
+      <FlowDocs />
 
       {/* Inspector on-demand — bottom-sheet di layar kecil (AC-05), sheet kanan di desktop. */}
       {/* Tutup via X/Esc/overlay meng-clear seleksi dan mengembalikan fokus (CR-019 #1). */}
-      <Sheet open={!!liveSelection && selectedCount > 0} onOpenChange={(open) => { if (!open) handleCancel(); }}>
+      <Sheet
+        open={inspectorOpen && !!liveSelection && selectedCount > 0}
+        onOpenChange={(open) => {
+          if (open) setInspectorOpen(true);
+          else handleCancel();
+        }}
+      >
         <SheetTrigger asChild>
           {selected && (
             <Button variant="outline" size="sm" data-testid="flow-inspector-trigger">
