@@ -1,6 +1,6 @@
 # CR-106 — Komponen FlowEditor: keterbacaan, permukaan minimap, palette, fit-view, semantik snap
 
-**Status:** approved (disetujui user 2026-12-13)
+**Status:** done (ditetapkan user 2026-12-13)
 **Sumber:** audit visual Patterns 2026-11-26 (`findings/flow-editor.md`) + verifikasi kode 2026-12-13; temuan komponen yang dikeluarkan dari CR-105 atas permintaan user 2026-12-13 ("yang component boleh donk dibuat cr nya")
 **Ref:** `docs/design/visual-language.md` (type scale, Color Roles), CR-105 (CR halaman Flow Editor), CR-094/CR-095 (payung), `packages/ui/src/components/canvas/flow-editor.tsx`
 
