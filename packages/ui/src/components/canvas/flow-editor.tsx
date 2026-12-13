@@ -112,7 +112,10 @@ export interface FlowEditorProps {
     },
   ) => boolean;
   minimap?: boolean; // default true (FR-008)
-  snapToGrid?: boolean; // default false (FR-009)
+  /** Nilai awal snap saat mount; toolbar komponen memilikinya setelahnya. */
+  defaultSnapToGrid?: boolean; // default false (FR-009)
+  /** @deprecated Gunakan `defaultSnapToGrid`. Prop ini hanya nilai awal dan tidak mengontrol setelah mount. */
+  snapToGrid?: boolean;
   gridSize?: number; // default 16
   loading?: boolean; // FR-013
   error?: string | null; // FR-013 eksternal
@@ -343,13 +346,6 @@ function FlowNode({
     warning: 'bg-warning',
     error: 'bg-destructive',
   }[status];
-  const statusText = {
-    default: 'text-muted-foreground',
-    running: 'text-primary-foreground',
-    success: 'text-success-foreground',
-    warning: 'text-warning-foreground',
-    error: 'text-destructive-foreground',
-  }[status];
   const statusLabel = {
     default: 'Ready',
     running: 'Running',
@@ -419,9 +415,9 @@ function FlowNode({
             data-testid={`flow-node-status-${id}`}
           >
             <span className={cn('h-1.5 w-1.5 rounded-full', statusDot)} aria-hidden="true" />
-            <span className={cn('text-micro', statusText)}>{statusLabel}</span>
+            <span className="text-xs text-muted-foreground">{statusLabel}</span>
           </span>
-          {isDisabled ? <span className="text-micro text-muted-foreground">disabled</span> : null}
+          {isDisabled ? <span className="text-xs text-muted-foreground">disabled</span> : null}
         </div>
       </div>
       {/* Handle kiri = input (target), kanan = output (source). Hit-area ≥44px via wrapper 48×48. */}
@@ -494,11 +490,15 @@ export function FlowPalette({ items, onAdd, className }: FlowPaletteProps) {
       <div aria-live="polite" data-testid="flow-palette-live" className="sr-only">
         {filtered.length} jenis
       </div>
-      <div className="flex flex-col gap-1">
-        {filtered.map((item) => (
-          <FlowPaletteItemRow key={item.type} item={item} onAdd={onAdd} />
-        ))}
-      </div>
+      {filtered.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Tidak ada jenis node yang cocok.</p>
+      ) : (
+        <div className="flex flex-col gap-1">
+          {filtered.map((item) => (
+            <FlowPaletteItemRow key={item.type} item={item} onAdd={onAdd} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -579,7 +579,7 @@ function FlowControls({
     <div data-testid="flow-controls" className="absolute bottom-3 left-3 z-20 flex flex-row items-center gap-1 rounded-md border border-border bg-card p-1 shadow-sm">
       <div className="flex gap-1">
         <button type="button" aria-label="Perkecil" onClick={zoomOut} className={buttonClass} data-testid="flow-zoom-out">
-          <span className="text-[10px] font-bold">−</span>
+          <span className="text-xs font-bold">−</span>
         </button>
         <span
           aria-live="polite"
@@ -589,13 +589,13 @@ function FlowControls({
           {Math.round(zoomLevel * 100)}%
         </span>
         <button type="button" aria-label="Perbesar" onClick={zoomIn} className={buttonClass} data-testid="flow-zoom-in">
-          <span className="text-[10px] font-bold">+</span>
+          <span className="text-xs font-bold">+</span>
         </button>
       </div>
       <div aria-hidden="true" className="h-5 w-px bg-border mx-1" />
       <div className="flex gap-1">
         <button type="button" aria-label="Atur 100%" onClick={resetZoom} title="Atur 100% (1:1)" className={buttonClass} data-testid="flow-reset-zoom">
-          <span className="text-[10px] font-mono">1:1</span>
+          <span className="text-xs font-mono">1:1</span>
         </button>
         <button type="button" aria-label="Fit view" onClick={fitView} title="Fit view (fit view)" className={buttonClass} data-testid="flow-fit-view">
           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -822,6 +822,17 @@ function FlowCanvasHost({
   toolbar,
 }: FlowCanvasHostProps) {
   const apiRef = React.useRef<FlowCanvasApi | null>(null);
+  const [compactViewport, setCompactViewport] = React.useState(false);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(max-width: 767px)');
+    const update = () => setCompactViewport(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
@@ -878,7 +889,7 @@ function FlowCanvasHost({
     >
       <div className="flex flex-col md:flex-row gap-4">
         {paletteItems && paletteItems.length > 0 ? (
-          <FlowPalette items={paletteItems} onAdd={handleKeyboardAdd} className="w-full md:w-64" />
+          <FlowPalette items={paletteItems} onAdd={handleKeyboardAdd} className="w-full md:w-56 md:shrink-0" />
         ) : null}
 
         <div
@@ -914,7 +925,7 @@ function FlowCanvasHost({
               elementsSelectable
               proOptions={{ hideAttribution: true }}
               fitView
-              fitViewOptions={{ padding: 0.2 }}
+              fitViewOptions={{ padding: 0.2, minZoom: compactViewport ? 0.75 : undefined }}
               onNodeClick={(_event, _node) => {
                 // seleksi diatur melalui onSelectionChange xyflow; tidak ada state internal tambahan
               }}
@@ -943,12 +954,12 @@ function FlowCanvasHost({
                     className={
                       minimapExplicit
                         ? minimap
-                          ? 'block !border-border !bg-card'
-                          : 'hidden !border-border !bg-card'
-                        : 'hidden md:block !border-border !bg-card'
+                          ? 'block !rounded-md !border-border !bg-card shadow-sm'
+                          : 'hidden !rounded-md !border-border !bg-card shadow-sm'
+                        : 'hidden md:block !rounded-md !border-border !bg-card shadow-sm'
                     }
                     maskColor="color-mix(in oklch, var(--background) 70%, transparent)"
-                    nodeColor="var(--primary)"
+                    nodeColor="var(--muted-foreground)"
                   />
                 </div>
               ) : null}
@@ -990,6 +1001,7 @@ export function FlowEditor(props: FlowEditorProps) {
     onAddFromPalette,
     isValidConnection,
     minimap = true,
+    defaultSnapToGrid,
     snapToGrid = false,
     gridSize = 16,
     loading,
@@ -1020,6 +1032,7 @@ export function FlowEditor(props: FlowEditorProps) {
     y: number;
   } | null>(null);
   const menuTriggerRef = React.useRef<HTMLButtonElement>(null);
+  const addCountRef = React.useRef(0);
 
   // Buka menu konteks saat contextMenu berubah. Dispatch contextmenu (right-click) agar
   // Radix ContextMenuTrigger membuka Content (Radix menanggapi contextmenu, bukan click).
@@ -1046,7 +1059,7 @@ export function FlowEditor(props: FlowEditorProps) {
   // Flag mencegah riwayat mencatat hasil penerapan undo/redo (loop mitigasi).
   const historyApplying = React.useRef(false);
   const [historyAnnounce, setHistoryAnnounce] = React.useState('');
-  const [isSnapToGrid, setIsSnapToGrid] = React.useState(snapToGrid ?? false);
+  const [isSnapToGrid, setIsSnapToGrid] = React.useState(defaultSnapToGrid ?? snapToGrid ?? false);
   const [showGrid, setShowGrid] = React.useState(true);
   const [showNodeList, setShowNodeList] = React.useState(false);
   // Minimap: default true (FR-008, design D10). State internal mengikuti prop
@@ -1533,18 +1546,25 @@ React.useEffect(() => {
 
   const handleAddFromPalette = React.useCallback(
     (item: FlowPaletteItem, position: { x: number; y: number }) => {
-      const node: FlowNode = {
-        id: `node-${crypto.randomUUID()}`,
-        type: item.type,
-        position,
-        data: { label: item.title, description: item.description, kind: item.type },
-        selected: true,
-      };
       if (onAddFromPalette) {
         void onAddFromPalette(item, position);
         return;
       }
-      setInternalNodes((prev) => [...prev, node]);
+      // Offset bertingkat agar penambahan berulang tidak menumpuk di titik yang sama.
+      const offset = (addCountRef.current % 6) * 24;
+      addCountRef.current += 1;
+      const node: FlowNode = {
+        id: `node-${crypto.randomUUID()}`,
+        type: item.type,
+        position: { x: position.x + offset, y: position.y + offset },
+        data: { label: item.title, description: item.description, kind: item.type },
+        selected: true,
+      };
+      // Node baru satu-satunya yang terpilih; node lama di-deselect agar drag tidak multi-select.
+      setInternalNodes((prev) => [
+        ...prev.map((existing) => (existing.selected ? { ...existing, selected: false } : existing)),
+        node,
+      ]);
       if (!historyApplying.current) _history.push(nodes, edges);
     },
     [_history, onAddFromPalette, nodes, edges],
