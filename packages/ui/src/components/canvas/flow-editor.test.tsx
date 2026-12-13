@@ -42,6 +42,9 @@ vi.mock('@xyflow/react', async (importOriginal) => {
         ;(window as unknown as Record<string, unknown>).__flowOnNodesChange = onNodesChange;
         ;(window as unknown as Record<string, unknown>).__flowOnEdgesChange = onEdgesChange;
       }, [onInit, onViewportChange, onConnect, onSelectionChange, onNodeContextMenu, onEdgeContextMenu, onPaneContextMenu, onNodesChange, onEdgesChange]);
+      React.useEffect(() => {
+        ;(window as unknown as Record<string, unknown>).__flowNodes = nodes;
+      }, [nodes]);
       return (
         <div data-testid="flow-canvas">
           {(nodes as Array<{ id: string; type: string; data: Record<string, unknown>; selected?: boolean; position?: { x: number; y: number } }>).map((node) => {
@@ -68,7 +71,9 @@ vi.mock('@xyflow/react', async (importOriginal) => {
         </div>
       );
     },
-    MiniMap: () => <div data-testid="flow-minimap-mock" />,
+    MiniMap: ({ className }: { className?: string }) => (
+      <div data-testid="flow-minimap-mock" className={className} />
+    ),
     Background: () => null,
     Handle: () => <span data-testid="flow-handle-mock" />,
     ReactFlowProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -133,6 +138,7 @@ function renderEditor(props: React.ComponentProps<typeof FlowEditor> = {}) {
 afterEach(() => {
   vi.restoreAllMocks();
   ;(window as unknown as Record<string, unknown>).__flowLastDragEnd = null;
+  ;(window as unknown as Record<string, unknown>).__flowNodes = null;
 });
 
 const dragEndEvent = (over: { id: string } | undefined) =>
@@ -882,5 +888,66 @@ describe('FlowEditor minimap + daftar SR (005-06)', () => {
     const payload = onDelete.mock.calls[0][0];
     expect(payload.nodes).toEqual([]);
     expect(payload.edges.map((e: FlowEdge) => e.id)).toEqual(['e1']);
+  });
+});
+
+describe('FlowEditor keterbacaan + palette (CR-106)', () => {
+  it('label status node memakai text-xs, bukan text-micro; glyph zoom text-xs', () => {
+    renderEditor();
+    const statusText = screen.getByTestId('flow-node-status-n1').lastElementChild as HTMLElement;
+    expect(statusText.className).toContain('text-xs');
+    expect(statusText.className).not.toContain('text-micro');
+
+    const zoomGlyph = screen.getByTestId('flow-zoom-out').firstElementChild as HTMLElement;
+    expect(zoomGlyph.className).toContain('text-xs');
+    expect(zoomGlyph.className).not.toContain('text-[10px]');
+  });
+
+  it('minimap memakai permukaan berbayang dan rounded', () => {
+    renderEditor();
+    const map = screen.getByTestId('flow-minimap-mock');
+    expect(map.className).toContain('shadow-sm');
+    expect(map.className).toContain('!rounded-md');
+  });
+
+  it('pencarian palette tanpa hasil menampilkan empty state', () => {
+    renderEditor({ paletteItems: [{ type: 'action', title: 'Kirim email' }] });
+    fireEvent.change(screen.getByTestId('flow-palette-search'), { target: { value: 'tidak-ada' } });
+    expect(screen.getByText('Tidak ada jenis node yang cocok.')).not.toBeNull();
+  });
+
+  it('defaultSnapToGrid menjadi nilai awal toolbar; alias snapToGrid tetap bekerja', () => {
+    const { unmount } = renderEditor({ defaultSnapToGrid: true });
+    expect(screen.getByTestId('flow-toolbar-snap').getAttribute('aria-pressed')).toBe('true');
+    unmount();
+
+    renderEditor({ snapToGrid: true });
+    expect(screen.getByTestId('flow-toolbar-snap').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('tambah dua node: hanya node terakhir terpilih dan posisi tidak menumpuk', () => {
+    renderEditor({
+      defaultNodes: [],
+      defaultEdges: [],
+      paletteItems: [
+        { type: 'action', title: 'Kirim email' },
+        { type: 'pending', title: 'Tunggu' },
+      ],
+    });
+    fireEvent.click(screen.getByTestId('flow-palette-add-action'));
+    fireEvent.click(screen.getByTestId('flow-palette-add-pending'));
+
+    const nodes = (window as unknown as Record<string, unknown>).__flowNodes as Array<{
+      selected?: boolean;
+      position: { x: number; y: number };
+    }>;
+    expect(nodes).toHaveLength(2);
+    expect(nodes.filter((node) => node.selected)).toHaveLength(1);
+    expect(nodes[1].selected).toBe(true);
+    expect(nodes[1].position.x - nodes[0].position.x).toBe(24);
+    expect(nodes[1].position.y - nodes[0].position.y).toBe(24);
+
+    const rendered = screen.getAllByTestId(/^flow-node-node-/);
+    expect(rendered.filter((el) => el.getAttribute('aria-selected') === 'true')).toHaveLength(1);
   });
 });

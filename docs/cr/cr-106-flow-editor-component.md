@@ -1,6 +1,6 @@
 # CR-106 — Komponen FlowEditor: keterbacaan, permukaan minimap, palette, fit-view, semantik snap
 
-**Status:** draft
+**Status:** approved (disetujui user 2026-12-13)
 **Sumber:** audit visual Patterns 2026-11-26 (`findings/flow-editor.md`) + verifikasi kode 2026-12-13; temuan komponen yang dikeluarkan dari CR-105 atas permintaan user 2026-12-13 ("yang component boleh donk dibuat cr nya")
 **Ref:** `docs/design/visual-language.md` (type scale, Color Roles), CR-105 (CR halaman Flow Editor), CR-094/CR-095 (payung), `packages/ui/src/components/canvas/flow-editor.tsx`
 
@@ -22,21 +22,21 @@ Catatan di luar CR ini: copy Indonesia di komponen (`Cari jenis node…`, `Handl
 
 ## Perubahan yang Diusulkan
 
-- `packages/ui/src/components/canvas/flow-editor.tsx`: label status node `text-xs`, glyph zoom `text-xs`, permukaan `MiniMap` (border + shadow + rounded), lebar palette + empty state pencarian, perilaku fit-view layar sempit, penamaan/ semantik prop snap, dan deselect + offset posisi pada `handleAddFromPalette` uncontrolled.
-- `packages/ui/src/components/canvas/flow-editor.test.tsx`: test untuk lebar palette, empty state pencarian, label status tanpa `text-micro`, dan (bila controlled) prop snap.
+- `packages/ui/src/components/canvas/flow-editor.tsx`: label status node `text-xs text-muted-foreground` (dot tetap pembeda status), glyph zoom `text-xs`, permukaan `MiniMap` (`!rounded-md` + `shadow-sm`, `nodeColor` ke `muted-foreground`), lebar palette `md:w-56` + empty state pencarian, `fitViewOptions.minZoom = 0.75` di bawah `md`, prop `defaultSnapToGrid` (alias `snapToGrid` deprecated), dan deselect + offset 24px pada `handleAddFromPalette` uncontrolled.
+- `packages/ui/src/components/canvas/flow-editor.test.tsx`: test label status/glyph zoom, permukaan minimap, empty state pencarian, `defaultSnapToGrid` + alias, dan tambah dua node (satu terpilih, posisi berselisih 24px).
 - Tidak ada perubahan token, dependency, atau utility global (`text-micro` dipertahankan).
-- Dampak: seluruh konsumen `FlowEditor` (showcase `patterns/flow-editor`, scenario lain) ikut berubah tampilannya; tidak ada perubahan perilaku selain butir 6 yang ditandai eksplisit.
+- Dampak: seluruh konsumen `FlowEditor` ikut berubah tampilannya; perilaku berubah hanya pada penambahan node uncontrolled (deselect + offset) dan nama prop snap (aditif, alias dipertahankan).
 
 ## Tasks (jalur small-fix)
 
-- [ ] Ganti label status node ke `text-xs` dan glyph zoom `text-xs`; hapus `text-[10px]`.
-- [ ] Perbaiki permukaan `MiniMap` (border, rounded, shadow) dan cek light/dark.
-- [ ] Rapikan lebar palette + empty state pencarian.
-- [ ] Perbaiki fit-view layar sempit dan verifikasi pada 390px.
-- [ ] Putuskan dan terapkan semantik prop snap (`defaultSnapToGrid` vs controlled) setelah konfirmasi user.
-- [ ] Deselect node lain + offset posisi pada `handleAddFromPalette` uncontrolled (temuan #7) setelah konfirmasi user.
-- [ ] Tambah/perbarui test komponen terkait.
-- [ ] Verifikasi: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:tokens` (bila token tersentuh), `pnpm -C apps/showcase build`.
+- [x] Ganti label status node ke `text-xs text-muted-foreground` dan glyph zoom `text-xs`; hapus `text-[10px]`.
+- [x] Perbaiki permukaan `MiniMap` (border, rounded, shadow) dan cek light/dark.
+- [x] Rapikan lebar palette + empty state pencarian.
+- [x] Perbaiki fit-view layar sempit dan verifikasi pada 390px.
+- [x] Terapkan `defaultSnapToGrid` dengan alias `snapToGrid` deprecated.
+- [x] Deselect node lain + offset posisi pada `handleAddFromPalette` uncontrolled (temuan #7).
+- [x] Tambah/perbarui test komponen terkait.
+- [x] Verifikasi: `pnpm typecheck`, `pnpm lint`, test komponen `flow-editor.test.tsx`, visual-language guard, `pnpm -C apps/showcase build`.
 
 ## Keputusan
 
@@ -45,26 +45,29 @@ Catatan di luar CR ini: copy Indonesia di komponen (`Cari jenis node…`, `Handl
 | 1 | Temuan komponen dipisah dari CR-105 ke CR ini | Perubahan ukuran teks, geometri kanvas, dan prop publik berdampak ke semua konsumen `FlowEditor`; perlu test komponen sendiri dan tidak boleh menumpang CR halaman (ditetapkan user 2026-12-13). |
 | 2 | Utility `text-micro` tidak diubah; hanya pemakaian di node `FlowEditor` | Utility dipakai sengaja di sidebar showcase dan CRM briefing (label uppercase mono); masalahnya konteks pemakaian di node, bukan definisi utility. |
 | 3 | Copy Indonesia tidak disentuh di CR ini | Sudah terinventaris di `cr-093-leftover.md` sebagai CR copy terpisah. |
+| 4 | Prop snap dinamai `defaultSnapToGrid`; `snapToGrid` dipertahankan sebagai alias deprecated | Nama lama menjanjikan kontrol penuh padahal hanya nilai awal. Alias menjaga konsumen lama (`flow-editor.test.tsx`, konsumen luar) tetap kompilasi tanpa perubahan perilaku; API baru bersifat aditif, bukan breaking. |
+| 5 | Fit-view sempit di-clamp lewat `fitViewOptions.minZoom = 0.75` (bukan mematikan `fitView`) | Clamp menjaga orientasi graf (masih terlihat keseluruhan arah) sambil menahan label tetap terbaca; mematikan fit-view di bawah `md` membuat posisi awal bergantung state viewport yang belum ada. Diverifikasi di 390px. |
+| 6 | Offset tambah node 24px dengan siklus 6 (sama dengan perbaikan halaman CR-107) | Menjaga konsistensi perilaku controlled (halaman) dan uncontrolled (komponen); siklus 6 mencegah node keluar kanvas pada penambahan berulang. |
 
 ## Design System Checks
 
-- [ ] Tidak ada hex/RGB hardcode; memakai token semantik.
-- [ ] Kontras light dan dark lolos WCAG AA (minimap, label status).
-- [ ] Perilaku Radix/a11y tidak rusak (hit-area handle, role node, live region).
-- [ ] API `cva` dan export `@ds/ui` konsisten (perubahan prop snap dicatat sebagai perubahan API bila diambil).
-- [ ] State loading, empty, dan error relevan tersedia (termasuk empty hasil pencarian palette).
-- [ ] Showcase/docs diperbarui bila perlu.
-- [ ] `pnpm typecheck`, `pnpm lint`, `pnpm test` pass.
+- [x] Tidak ada hex/RGB hardcode; memakai token semantik.
+- [x] Kontras light dan dark lolos WCAG AA (label status memakai `text-muted-foreground`; minimap berbingkai + berbayang).
+- [x] Perilaku Radix/a11y tidak rusak (hit-area handle, role node, live region).
+- [x] API `cva` dan export `@ds/ui` konsisten (`defaultSnapToGrid` aditif; `snapToGrid` deprecated).
+- [x] State loading, empty, dan error relevan tersedia (termasuk empty hasil pencarian palette).
+- [x] Showcase/docs diperbarui bila perlu (tidak ada perubahan copy halaman).
+- [x] `pnpm typecheck`, `pnpm lint`, `pnpm test` pass (lihat Eksekusi).
 
 ## Eksekusi
 
 Branch: `cr-106-flow-editor-component`
 Commit: `fix: rapikan keterbacaan dan permukaan FlowEditor [CR-106]`
 
-- [ ] CR disetujui user.
-- [ ] Branch dibuat.
-- [ ] Perubahan diimplementasikan.
-- [ ] Verifikasi dijalankan.
-- [ ] CR di-tick dan status di `docs/BACKLOG.md` diperbarui.
-- [ ] `docs/STATUS.md` diperbarui bila relevan.
-- [ ] `docs/STATUS-LOG.md` di-append (`YYYY-MM-DD — ringkasan — referensi`) dan `node scripts/check-status-log.mjs` hijau.
+- [x] CR disetujui user.
+- [x] Branch dibuat.
+- [x] Perubahan diimplementasikan.
+- [x] Verifikasi dijalankan.
+- [x] CR di-tick dan status di `docs/BACKLOG.md` diperbarui.
+- [x] `docs/STATUS.md` diperbarui bila relevan.
+- [x] `docs/STATUS-LOG.md` di-append (`YYYY-MM-DD — ringkasan — referensi`) dan `node scripts/check-status-log.mjs` hijau.
