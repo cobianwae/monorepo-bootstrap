@@ -115,6 +115,12 @@ export default function FlowEditorPage() {
   const [titleError, setTitleError] = React.useState(false);
   // Id node hasil tambah (palet/drag/[+]); seleksi programatik dari id ini tidak membuka sheet (CR-019 #2).
   const pendingAddIdRef = React.useRef<string | null>(null);
+  // Inspector dibuka setelah klik selesai, bukan saat pointerdown — sheet modal saat drag
+  // menyebabkan overlay berkedip dan menghentikan drag (CR-107).
+  const [inspectorOpen, setInspectorOpen] = React.useState(false);
+  const pendingOpenRef = React.useRef(false);
+  const pointerRef = React.useRef<{ x: number; y: number; dragged: boolean } | null>(null);
+  const addCountRef = React.useRef(0);
 
   // Deteksi layar kecil secara inline (pola existing di monorepo; matchMedia di-mock di test).
   const [isMobile, setIsMobile] = React.useState(false);
@@ -143,6 +149,7 @@ export default function FlowEditorPage() {
     setSelected(null);
     setDraftTitle('');
     setTitleError(false);
+    setInspectorOpen(false);
     void toast({ title: 'Deleted', description: `${selection.nodes.length} nodes, ${selection.edges.length} edges deleted — Undo`, duration: 4000 });
   }, []);
 
@@ -165,6 +172,7 @@ export default function FlowEditorPage() {
     setSelected(null);
     setDraftTitle('');
     setTitleError(false);
+    setInspectorOpen(false);
   }, []);
 
   const handleNodesChange = React.useCallback((changes: NodeChangeParam) => {
@@ -215,24 +223,57 @@ export default function FlowEditorPage() {
       setSelected(null);
       setDraftTitle('');
       setTitleError(false);
+      setInspectorOpen(false);
       return;
     }
     setSelected(selection);
     if (selection.nodes.length === 1) setDraftTitle(selection.nodes[0].data.label);
     else setDraftTitle('');
     setTitleError(false);
+    // React Flow memilih node saat pointerdown. Bila pointer sedang aktif, tunda pembukaan
+    // inspector sampai pointerup yang tidak bergeser (klik); drag tidak membuka sheet.
+    if (pointerRef.current) pendingOpenRef.current = true;
+    else setInspectorOpen(true);
+  }, []);
+
+  // Klik = pointerdown → pointerup tanpa pergeseran. Pergeseran >6px dianggap drag.
+  const handlePointerDownCapture = React.useCallback((event: React.PointerEvent) => {
+    if (event.button !== 0) return;
+    pointerRef.current = { x: event.clientX, y: event.clientY, dragged: false };
+  }, []);
+
+  const handlePointerMoveCapture = React.useCallback((event: React.PointerEvent) => {
+    const pointer = pointerRef.current;
+    if (!pointer || pointer.dragged) return;
+    if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 6) pointer.dragged = true;
+  }, []);
+
+  const handlePointerUpCapture = React.useCallback(() => {
+    const pointer = pointerRef.current;
+    pointerRef.current = null;
+    if (pointer && !pointer.dragged && pendingOpenRef.current) setInspectorOpen(true);
+    pendingOpenRef.current = false;
+  }, []);
+
+  const handlePointerCancelCapture = React.useCallback(() => {
+    pointerRef.current = null;
+    pendingOpenRef.current = false;
   }, []);
 
   // Tambah node dikendalikan halaman (controlled); id disimpan agar seleksi awalnya tidak membuka sheet.
+  // Node lama di-deselect agar drag node baru tidak menggeser node sebelumnya (CR-107), dan posisi
+  // diberi offset bertingkat supaya penambahan berulang tidak bertumpuk di titik yang sama.
   const handleAddFromPalette = React.useCallback((item: FlowPaletteItem, position: { x: number; y: number }) => {
     const id = `node-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const offset = (addCountRef.current % 6) * 24;
+    addCountRef.current += 1;
     pendingAddIdRef.current = id;
     setNodes((prev) => [
-      ...prev,
+      ...prev.map((node) => (node.selected ? { ...node, selected: false } : node)),
       {
         id,
         type: item.type,
-        position,
+        position: { x: position.x + offset, y: position.y + offset },
         data: { label: item.title, description: item.description, kind: item.type },
         selected: true,
       },
@@ -260,6 +301,7 @@ export default function FlowEditorPage() {
     setSelected(null);
     setDraftTitle('');
     setTitleError(false);
+    setInspectorOpen(false);
     void toast({ title: 'Duplicated', description: `${copy.data.label} added to the canvas.`, duration: 4000 });
   }, []);
 
@@ -286,6 +328,8 @@ export default function FlowEditorPage() {
     setSelected(null);
     setDraftTitle('');
     setTitleError(false);
+    setInspectorOpen(false);
+    addCountRef.current = 0;
   }, []);
 
   const handleInvalidEdgeDemo = React.useCallback(() => {
@@ -324,7 +368,14 @@ export default function FlowEditorPage() {
         description="Build and edit a flow on a canvas: add nodes, connect them, rename in the inspector, then undo. Your page owns the data; the component never fetches or saves on its own."
       />
 
-      <section aria-label="Interactive demo" className="space-y-4">
+      <section
+        aria-label="Interactive demo"
+        className="space-y-4"
+        onPointerDownCapture={handlePointerDownCapture}
+        onPointerMoveCapture={handlePointerMoveCapture}
+        onPointerUpCapture={handlePointerUpCapture}
+        onPointerCancelCapture={handlePointerCancelCapture}
+      >
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
           <DemoControl label="State" value={demo} options={STATE_OPTIONS} onValueChange={setDemo} />
         </div>
@@ -371,7 +422,13 @@ export default function FlowEditorPage() {
 
       {/* Inspector on-demand — bottom-sheet di layar kecil (AC-05), sheet kanan di desktop. */}
       {/* Tutup via X/Esc/overlay meng-clear seleksi dan mengembalikan fokus (CR-019 #1). */}
-      <Sheet open={!!liveSelection && selectedCount > 0} onOpenChange={(open) => { if (!open) handleCancel(); }}>
+      <Sheet
+        open={inspectorOpen && !!liveSelection && selectedCount > 0}
+        onOpenChange={(open) => {
+          if (open) setInspectorOpen(true);
+          else handleCancel();
+        }}
+      >
         <SheetTrigger asChild>
           {selected && (
             <Button variant="outline" size="sm" data-testid="flow-inspector-trigger">

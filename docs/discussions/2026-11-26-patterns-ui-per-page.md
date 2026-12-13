@@ -90,7 +90,7 @@ Urutan di bawah adalah usulan; user yang menentukan. Nomor CR diambil saat CR di
 | `product-tour` | 5/2 | enam langkah bernomor manual sebelum demo; tombol Start tour ganda dan melayang; anotasi di mock |
 | `calendar` | 6/2 | panel kontrol dan readout debug ±570px sebelum kalender; view switcher ganda — **CR-103 `done`** (ditetapkan user 2026-12-12, di-merge ke `pattern-polish`: demo-first, prop jarang dipakai ke `Drop it in`, scope halaman saja) |
 | `org-chart-studio` | 5/3 | nama node terpotong; minimap menimpa kartu; panel kontrol form; 13 kartu kecil untuk referensi — **CR-104 `done`** (ditetapkan user 2026-12-12, di-merge ke `pattern-polish`: demo-first, kontrol Minimap halaman dihapus, pola pilot `Drop it in`; temuan komponen dicatat terpisah) |
-| `flow-editor` | 4/3 | toolbar halaman penuh aksi dan duplikat tema; kartu instruksi sebelum kanvas; label node ±9–10px — **CR-105 `approved`** (diimplementasikan 2026-12-13, menunggu review/done user: demo-first, DemoControl State, kontrol minimap/snap halaman dihapus, footer status + Reset demo, docs `Try it`/`Keyboard`/`Drop it in`) — temuan komponen → **CR-106 `draft`** |
+| `flow-editor` | 4/3 | toolbar halaman penuh aksi dan duplikat tema; kartu instruksi sebelum kanvas; label node ±9–10px — **CR-105 `approved`** (diimplementasikan 2026-12-13, menunggu review/done user: demo-first, DemoControl State, kontrol minimap/snap halaman dihapus, footer status + Reset demo, docs `Try it`/`Keyboard`/`Drop it in`); bugfix pasca-review **CR-107 `approved`** (kedip overlay saat drag + multi-drag node, 2026-12-13) — temuan komponen → **CR-106 `draft`** |
 | `org-chart` | 4/3 | nama node tak terbaca di zoom default; mobile hanya satu node; kontrol melayang berlabel identifier |
 
 ### Gelombang 3 — sudah dinilai, lebih ringan
@@ -121,7 +121,7 @@ Catatan: `import-wizard` bersinggungan dengan CR-081 (`approved`, belum diekseku
 | Masalah | Lokasi | Halaman terdampak |
 |---|---|---|
 | Nama/jabatan node terpotong; mobile tanpa fit-to-view | `data-display/org-chart.tsx:775–818`, `canvas/org-chart-studio.tsx:777–925` | org-chart, org-chart-studio |
-| `FlowEditor`: label status `text-micro` 10px & glyph zoom `text-[10px]`, `MiniMap` tanpa elevasi di light mode, palette `md:w-64` menyisakan ruang kosong, fit-view mobile 41%, prop `snapToGrid` hanya nilai awal | `canvas/flow-editor.tsx:422,582–598,939–949,881,916,1049` | flow-editor — **CR-106 `draft`** |
+| `FlowEditor`: label status `text-micro` 10px & glyph zoom `text-[10px]`, `MiniMap` tanpa elevasi di light mode, palette `md:w-64` menyisakan ruang kosong, fit-view mobile 41%, prop `snapToGrid` hanya nilai awal, tambah node menumpuk multi-selection (uncontrolled) | `canvas/flow-editor.tsx:422,582–598,939–949,881,916,1049,1534–1551` | flow-editor — **CR-106 `draft`** (deselect saat tambah node sudah diperbaiki di halaman oleh CR-107) |
 | Teks di bawah 12px (a11y/type scale) | event-calendar, flow-editor, command-palette, notification, kanban, dan lainnya | calendar, flow-editor, dll. |
 | `SegmentedControl` terpotong saat lebih lebar dari kontainer | `form/segmented-control.tsx:36` | file-manager, org-chart-studio |
 | Format ukuran file hanya KB/MB dengan satu desimal | `data-display/file-manager.tsx:147–150` | file-manager |

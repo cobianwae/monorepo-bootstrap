@@ -130,6 +130,39 @@ describe('FlowEditorPage demo shell (CR-105)', () => {
   });
 });
 
+describe('FlowEditorPage canvas fixes (CR-107)', () => {
+  it('drag tidak membuka inspector; klik tanpa geser tetap membuka', () => {
+    renderPage();
+    const demo = screen.getByRole('region', { name: 'Interactive demo' });
+    fireEvent.pointerDown(demo, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Seleksi n1' }));
+    fireEvent.pointerMove(demo, { clientX: 160, clientY: 140, pointerId: 1 });
+    fireEvent.pointerUp(demo, { clientX: 160, clientY: 140, pointerId: 1 });
+    expect(screen.queryByTestId('flow-inspector')).toBeNull();
+
+    fireEvent.pointerDown(demo, { button: 0, clientX: 200, clientY: 200, pointerId: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Seleksi n1' }));
+    fireEvent.pointerUp(demo, { clientX: 200, clientY: 200, pointerId: 1 });
+    expect(screen.getByTestId('flow-inspector')).toBeTruthy();
+  });
+
+  it('tambah node men-deselect node lain dan memberi offset posisi', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah' }));
+    const nodes = JSON.parse(screen.getByTestId('flow-stub-nodes').textContent ?? '[]') as Array<{
+      id: string;
+      selected?: boolean;
+      position: { x: number; y: number };
+    }>;
+    const selected = nodes.filter((n) => n.selected);
+    expect(selected).toHaveLength(1);
+    expect(selected[0].id).toBe(nodes[nodes.length - 1].id);
+    const added = nodes.slice(-2);
+    expect(added[1].position).toEqual({ x: added[0].position.x + 24, y: added[0].position.y + 24 });
+  });
+});
+
 describe('FlowEditorPage inspector on-demand (CR-019)', () => {
   it('tambah node tidak membuka sheet, seleksi eksplisit membukanya', () => {
     renderPage();

@@ -16,12 +16,13 @@ Semua temuan berada di dalam `packages/ui`, bukan halaman showcase. Lokasi: `pac
 | 4 | minor | `flow-editor.tsx:481,881` | **Palette menyisakan ruang kosong.** `className="w-full md:w-64"` tetap 256px walau isi palette hanya dua item (demo), sehingga kanvas kehilangan lebar dan sisa ruang kosong menonjol. Pencarian tanpa hasil hanya mengosongkan daftar tanpa pesan. | Lebar palette mengikuti konten pada layar ≥md (`md:w-56` atau `md:max-w-64 md:shrink-0`) dan tampilkan empty state singkat (`text-sm text-muted-foreground`) saat `filtered.length === 0` — pola empty state DS, bukan daftar kosong. |
 | 5 | major | `flow-editor.tsx:916–917` | **Fit-view mobile berakhir ~41%.** `fitView` + `padding: 0.2` mengecilkan seluruh graf ke lebar kanvas 390px sehingga label node tak terbaca; pengguna harus zoom manual sebelum bisa bekerja. | Di layar sempit, jangan paksa seluruh graf muat: clamp zoom hasil fit ke minimum yang masih terbaca (mis. `minFitZoom = 0.75`) dan biarkan pan, atau matikan `fitView` otomatis di bawah breakpoint `md` dan mulai pada zoom 100% di node pertama. Keputusan perilaku diambil saat implementasi + dicek di 390px. |
 | 6 | minor | `flow-editor.tsx:1049,1553,1634` vs `FlowEditorProps.snapToGrid` | **Semantik prop `snapToGrid` hanya nilai awal.** Prop dibaca sebagai `useState(snapToGrid ?? false)` lalu diubah toolbar komponen; halaman yang mengontrol ulang prop tidak mengubah kanvas (sumber tombol Snap mati di halaman flow-editor). Tidak terdokumentasi di nama prop. | Samakan nama dengan makna: `defaultSnapToGrid` (mengikuti `defaultNodes`/`defaultEdges`), atau jadikan controlled (`snapToGrid` + `onSnapToGridChange`) bila konsumen butuh mengontrolnya. **Perubahan API publik → butuh konfirmasi user** sebelum eksekusi. |
+| 7 | major | `flow-editor.tsx:1534–1551` | **Tambah node menumpuk multi-selection (uncontrolled).** `handleAddFromPalette` menambah node `selected: true` tanpa men-deselect node lama, sehingga setelah dua kali tambah ada dua node terpilih dan drag satu node menggeser keduanya. Node juga diletakkan di titik yang sama (viewport center) sehingga bertumpuk. Bukan bug halaman: halaman `patterns/flow-editor` sudah diperbaiki di CR-107, konsumen uncontrolled lain belum. | Deselect semua node sebelum menambah node baru (node baru satu-satunya yang terpilih) dan beri offset posisi bertingkat (mis. 24px per tambahan) agar tidak bertumpuk. Menyentuh perilaku semua konsumen → eksekusi setelah konfirmasi user. |
 
 Catatan di luar CR ini: copy Indonesia di komponen (`Cari jenis node…`, `Handle keluaran/masuk`, `Perkecil`/`Perbesar`, `Atur 100%`, `Buka kunci interaksi`, "Tambah node pertama") tetap menjadi wilayah CR copy terpisah sesuai inventaris `docs/cr/cr-093-leftover.md`; CR ini tidak menyentuh copy.
 
 ## Perubahan yang Diusulkan
 
-- `packages/ui/src/components/canvas/flow-editor.tsx`: label status node `text-xs`, glyph zoom `text-xs`, permukaan `MiniMap` (border + shadow + rounded), lebar palette + empty state pencarian, perilaku fit-view layar sempit, dan penamaan/ semantik prop snap.
+- `packages/ui/src/components/canvas/flow-editor.tsx`: label status node `text-xs`, glyph zoom `text-xs`, permukaan `MiniMap` (border + shadow + rounded), lebar palette + empty state pencarian, perilaku fit-view layar sempit, penamaan/ semantik prop snap, dan deselect + offset posisi pada `handleAddFromPalette` uncontrolled.
 - `packages/ui/src/components/canvas/flow-editor.test.tsx`: test untuk lebar palette, empty state pencarian, label status tanpa `text-micro`, dan (bila controlled) prop snap.
 - Tidak ada perubahan token, dependency, atau utility global (`text-micro` dipertahankan).
 - Dampak: seluruh konsumen `FlowEditor` (showcase `patterns/flow-editor`, scenario lain) ikut berubah tampilannya; tidak ada perubahan perilaku selain butir 6 yang ditandai eksplisit.
@@ -33,6 +34,7 @@ Catatan di luar CR ini: copy Indonesia di komponen (`Cari jenis node…`, `Handl
 - [ ] Rapikan lebar palette + empty state pencarian.
 - [ ] Perbaiki fit-view layar sempit dan verifikasi pada 390px.
 - [ ] Putuskan dan terapkan semantik prop snap (`defaultSnapToGrid` vs controlled) setelah konfirmasi user.
+- [ ] Deselect node lain + offset posisi pada `handleAddFromPalette` uncontrolled (temuan #7) setelah konfirmasi user.
 - [ ] Tambah/perbarui test komponen terkait.
 - [ ] Verifikasi: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm test:tokens` (bila token tersentuh), `pnpm -C apps/showcase build`.
 
