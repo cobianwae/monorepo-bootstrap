@@ -1,6 +1,6 @@
 # CR-107 — Patterns Flow Editor: kedip overlay saat drag & sibling ikut bergeser
 
-**Status:** approved (disetujui user 2026-12-13)
+**Status:** done (ditetapkan user 2026-12-13)
 **Sumber:** laporan user 2026-12-13 saat review CR-105 ("canvas kedap kedip waktu digeser" + "tambah Wait/email lalu geser node, sibling sebelumnya ikut geser") + reproduksi browser CDP 2026-12-13
 **Ref:** `docs/cr/cr-105-patterns-flow-editor-page.md`, CR-019 (inspector on-demand), story 005-04 AC-01, `apps/showcase/src/app/(docs)/patterns/flow-editor/page.tsx`, `packages/ui/src/components/overlay/sheet.tsx`
 

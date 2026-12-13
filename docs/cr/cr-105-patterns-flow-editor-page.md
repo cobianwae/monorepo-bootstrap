@@ -1,6 +1,6 @@
 # CR-105 — Patterns: halaman Flow Editor
 
-**Status:** approved (disetujui user 2026-12-13)
+**Status:** done (ditetapkan user 2026-12-13)
 **Sumber:** audit visual Patterns 2026-11-26 (`findings/flow-editor.md`, verdict `buruk`, 4 major / 3 minor) + verifikasi kode & screenshot 2026-12-13; arah disetujui user 2026-12-13
 **Ref:** `docs/design/visual-language.md`, CR-094 (payung komposisi), CR-095 (payung visual), CR-093 (copy English), `docs/discussions/2026-11-26-patterns-ui-per-page.md`, `apps/showcase/src/app/(docs)/patterns/flow-editor/page.tsx`
 
